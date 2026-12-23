@@ -1,13 +1,24 @@
-const q = document.getElementById('q'), list = document.getElementById('list');
+const q = document.getElementById('q'), list = document.getElementById('list'), notice = document.getElementById('notice');
 document.getElementById('edit').onclick = () => chrome.runtime.openOptionsPage();
-chrome.storage.local.get(['snippets', 'folderOrder']).then(({ snippets = [], folderOrder }) => {
+chrome.storage.local.get(['snippets', 'folderOrder', 'tables']).then(({ snippets = [], folderOrder, tables = {} }) => {
   const folders = Atajo.folderList(snippets, folderOrder);
   snippets.sort((a, b) => folders.indexOf(a.folder || '') - folders.indexOf(b.folder || '') || a.name.localeCompare(b.name));
   async function insert(s) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const frameId = (await chrome.storage.session.get('frame' + tab.id))['frame' + tab.id] || 0;
-    await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id }, { frameId }).catch(() => {});
-    window.close();
+    if (await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id }, { frameId }).catch(() => false)) return window.close();
+    // Sin campo donde insertar (o una página donde el navegador bloquea extensiones): se copia.
+    try {
+      const call = msg => chrome.runtime.sendMessage(msg).then(r => { if (r.error) throw Error(r.error); return r.data; });
+      const out = await Atajo.render(s.body, { values: {}, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true,
+        site: () => '', fetch: req => call({ type: 'fetch', req }), ai: prompt => call({ type: 'ai', prompt }) });
+      if (out.warnings.length) throw Error(out.warnings.join('\n'));
+      const text = out.parts.filter(p => p.type === 'text').map(p => p.v).join('');
+      await navigator.clipboard.writeText(s.rich ? Atajo.toPlain(text) : text);
+      notice.textContent = '📋 Copiado. Pegalo con Ctrl+V (los campos del formulario quedaron con su valor inicial).';
+    } catch (e) {
+      notice.textContent = '⚠ ' + e.message;
+    }
   }
   let shown = [];
   function draw() {

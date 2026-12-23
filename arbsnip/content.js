@@ -178,9 +178,10 @@
     }
     const snip = data.snippets.find(s => s.id === msg.id);
     if (msg.type !== 'insert' || !snip) return;
-    if (!last?.el.isConnected) return alert('Arbsnip: hacé clic primero en un campo de texto.');
+    if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles
     const spot = 'start' in last || 'range' in last ? last : snapshot(last.el);
     expand(snip, spot);
+    reply(true);
   });
 
   async function call(msg) {

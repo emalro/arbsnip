@@ -34,6 +34,7 @@ Para una llave literal: `\{`.
 
 ## Límites
 - No funciona en páginas `chrome://` ni en la Chrome Web Store. En Google Docs funciona "pegando" el texto (soporte nuevo, puede fallar si Google cambia el editor).
+- Donde no hay campo o el navegador bloquea extensiones, el buscador (`Alt+Shift+S`) copia el snippet al portapapeles.
 - Sin sincronización en la nube ni equipos: se comparte con Exportar/Importar.
 - Algunos sitios ignoran las teclas simuladas. Tab y Enter están emulados.
 - La sintaxis se parece a la de Text Blaze pero no es 100% compatible, y no importa sus archivos.

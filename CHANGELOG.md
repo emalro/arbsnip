@@ -3,6 +3,7 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Si no hay un campo donde insertar, o la página bloquea extensiones, el buscador copia el snippet al portapapeles (los campos del formulario quedan con su valor inicial).
 - Soporte para Google Docs: el texto se inserta "pegando", y el formulario y las sugerencias aparecen sobre el documento. Las teclas simuladas (`{key: ...}`) llevan el código numérico que esperan Docs y otros editores.
 - Funciona en campos de email y en editores que no muestran lo que escribís: Arbsnip recuerda las teclas para detectar el atajo y lo borra con Retroceso.
 - Funciona en editores dentro de marcos en blanco (iframes `about:blank`), que usan muchos editores de texto enriquecido.
