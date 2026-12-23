@@ -305,6 +305,72 @@ function drawTables(sel = '') {
   $('tsel').value = sel;
   $('tname').value = sel;
   $('tcsv').value = tables[sel] || '';
+  fromCsv();
+}
+
+// Grilla editable sobre el CSV, que sigue siendo lo que se guarda. cells[0] son los nombres de columna.
+let cells = [], testVals = {};
+const pad = () => { const w = Math.max(1, ...cells.map(r => r.length)); cells = cells.map(r => [...r, ...Array(w - r.length).fill('')]); };
+function fromCsv() {
+  cells = Atajo.csvRows($('tcsv').value);
+  if (!cells.length) cells = [['', ''], ['', '']];
+  pad(); drawGrid();
+}
+function changed() { $('tcsv').value = Atajo.toCsv(cells); testRules(); }
+function drawGrid() {
+  const cell = (r, c) => {
+    const td = document.createElement(r ? 'td' : 'th'), input = document.createElement('input');
+    input.value = cells[r][c];
+    input.setAttribute('aria-label', r ? `Fila ${r}, ${cells[0][c] || 'columna ' + (c + 1)}` : `Nombre de la columna ${c + 1}`);
+    if (!r) td.classList.toggle('result', cells[0][c].startsWith('='));
+    input.oninput = () => {
+      cells[r][c] = input.value;
+      if (!r) { td.classList.toggle('result', input.value.startsWith('=')); drawTester(); }
+      changed();
+    };
+    td.append(input);
+    return td;
+  };
+  const remove = (label, fn) => { const b = document.createElement('button'); b.textContent = '×'; b.title = b.ariaLabel = label; b.onclick = () => { fn(); drawGrid(); changed(); }; return b; };
+  const head = document.createElement('tr');
+  head.append(...cells[0].map((_, c) => cell(0, c)), document.createElement('th'));
+  const foot = document.createElement('tr');
+  foot.append(...cells[0].map((name, c) => { const td = document.createElement('td'); if (cells[0].length > 1) td.append(remove(`Borrar columna ${name || c + 1}`, () => cells.forEach(r => r.splice(c, 1)))); return td; }));
+  $('tgrid').replaceChildren(head, ...cells.slice(1).map((row, i) => {
+    const tr = document.createElement('tr'), td = document.createElement('td');
+    tr.append(...row.map((_, c) => cell(i + 1, c)));
+    td.append(remove(`Borrar fila ${i + 1}`, () => cells.splice(i + 1, 1)));
+    tr.append(td);
+    return tr;
+  }), foot);
+  drawTester();
+}
+$('addrow').onclick = () => { cells.push(cells[0].map(() => '')); drawGrid(); changed(); $('tgrid').rows[cells.length - 1].querySelector('input').focus(); };
+$('addcol').onclick = () => { cells.forEach(r => r.push('')); drawGrid(); changed(); $('tgrid').rows[0].cells[cells[0].length - 1].querySelector('input').focus(); };
+$('tcsv').oninput = fromCsv;
+
+// Probador: un campo por cada condición; marca las filas que cumplen, como decide_all, y la primera, como decide.
+function drawTester() {
+  const conditions = cells[0].map(h => h.trim()).filter(h => h && !h.startsWith('='));
+  $('ttest').hidden = !cells[0].some(h => h.trim().startsWith('='));
+  $('tvals').replaceChildren(...conditions.map(name => {
+    const label = document.createElement('label'), input = document.createElement('input');
+    label.textContent = name;
+    input.value = testVals[name] ?? '';
+    input.placeholder = 'valor de prueba';
+    input.oninput = () => { testVals[name] = input.value; testRules(); };
+    label.append(input);
+    return label;
+  }));
+  testRules();
+}
+function testRules() {
+  if ($('ttest').hidden) return;
+  const cols = cells[0].map(h => h.trim());
+  const hits = cells.slice(1).map((row, i) => cols.every((h, c) => !h || h.startsWith('=') || Atajo.matches(row[c].trim(), testVals[h] ?? '')) ? i + 1 : 0).filter(Boolean);
+  [...$('tgrid').rows].forEach((tr, i) => { tr.classList.toggle('hit', hits.includes(i)); tr.classList.toggle('first', i === hits[0]); });
+  const result = r => cols.map((h, c) => (h.startsWith('=') ? `${h.slice(1).trim()}: ${cells[r][c]}` : '')).filter(Boolean).join(', ');
+  $('tout').textContent = hits.length ? `Cumplen las filas ${hits.join(', ')}. decide() devuelve la fila ${hits[0]} → ${result(hits[0])}` : 'Ninguna fila cumple.';
 }
 $('tsel').onchange = () => drawTables($('tsel').value);
 $('tsave').onclick = async () => {

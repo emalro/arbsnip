@@ -418,6 +418,8 @@
     return rows.filter(r => r.some(Boolean));
   }
 
+  const toCsv = rows => rows.map(r => r.map(c => (/[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
+
   // Carpetas en el orden elegido; las nuevas van al final, alfabéticamente.
   function folderList(snippets, order = []) {
     const names = [...new Set(snippets.map(s => s.folder || ''))];
@@ -446,6 +448,6 @@
   // Dominios a los que un snippet puede mandar datos; se muestran al importar.
   const networkUses = body => [...body.matchAll(/\{(urlload|urlsend|ai)\s*:\s*([^;}]*)/g)].map(m => (m[1] === 'ai' ? 'IA' : m[2].trim()));
 
-  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, networkUses, parseTables, closing, folderList, moveFolder, tokenize, splitArgs };
+  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, networkUses, parseTables, csvRows, toCsv, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);
