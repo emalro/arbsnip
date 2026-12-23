@@ -32,6 +32,10 @@
   // Los campos de email no informan el cursor: se usan las teclas recordadas.
   const isEditable = el => (isText(el) || el?.isContentEditable || (el?.tagName === 'INPUT' && el.type === 'email')) && (!ownPage || el.id === 'try');
   const target = e => e.composedPath()[0];
+  // Google Docs dibuja con canvas: lo que escribís va a un campo invisible en este iframe, que se vacía solo.
+  // Ahí se inserta "pegando", y el formulario y las sugerencias se muestran en la página de afuera.
+  const docsInput = !!frameElement?.classList.contains('docs-texteventtarget-iframe');
+  const ui = docsInput ? parent.document : document;
 
   // Solo teclas reales disparan snippets: así una página no puede forzar una expansión (y leer tu portapapeles).
   addEventListener('keydown', e => {
@@ -70,7 +74,7 @@
       if (node?.nodeType === 3) before = node.data.slice(0, offset);
     }
     // Si el campo guarda menos de lo que escribiste, no lo muestra: se usan las teclas.
-    const blind = before.length < typed.length;
+    const blind = docsInput || before.length < typed.length;
     if (blind) before = typed;
     const spotFor = length => {
       if (isText(el)) return { el, start: el.selectionStart - length, end: el.selectionStart, typed: true };
@@ -90,6 +94,10 @@
 
   // Posición del cursor. En input/textarea se mide con una copia invisible del texto.
   function caretRect(el) {
+    if (docsInput) {
+      const r = ui.querySelector('.kix-cursor-caret')?.getBoundingClientRect();
+      return r?.height ? r : { left: 40, top: 40, bottom: 60 };
+    }
     const box = el.getBoundingClientRect();
     if (!isText(el)) {
       const sel = el.getRootNode().getSelection?.() || getSelection();
@@ -131,8 +139,9 @@
       return li;
     });
     ul.append(Object.assign(document.createElement('small'), { textContent: 'Tab para insertar · ↑↓ para elegir · Esc para cerrar' }));
-    document.documentElement.append(host);
+    ui.documentElement.append(host);
     host.showPopover();
+    const { innerWidth, innerHeight } = ui.defaultView;
     host.style.left = Math.max(4, Math.min(at.left, innerWidth - 296)) + 'px';
     const height = ul.offsetHeight;
     host.style.top = (at.bottom + height + 6 > innerHeight ? Math.max(4, at.top - height - 6) : at.bottom + 6) + 'px';
@@ -220,7 +229,7 @@
       restore(spot);
       await play(out.parts, snip.rich, spot.back);
       const { fx = {} } = await chrome.storage.local.get('fx');
-      celebrate({ ...fx, ...origin(), text: snip.name });
+      celebrate({ ...fx, ...origin(), text: snip.name, doc: ui });
       const chars = out.parts.reduce((n, p) => n + (p.type === 'text' ? p.v.length : 0), 0);
       const { stats = {} } = await chrome.storage.local.get('stats');
       const s = stats[snip.id] || { uses: 0, saved: 0 };
@@ -235,6 +244,7 @@
 
   // El confeti sale del cursor; si el campo no lo informa, del campo mismo.
   function origin() {
+    if (docsInput) { const r = caretRect(); return { x: r.left, y: r.top }; }
     const el = active(), sel = getSelection();
     let r = el?.isContentEditable && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
     if (!r?.height) r = el?.getBoundingClientRect();
@@ -254,7 +264,12 @@
     const flush = () => {
       if (!buffer) return;
       const el = active();
-      if (rich && el?.isContentEditable) document.execCommand('insertHTML', false, Atajo.toHtml(buffer));
+      if (docsInput) {
+        const clip = new DataTransfer();
+        clip.setData('text/plain', rich ? Atajo.toPlain(buffer) : buffer);
+        if (rich) clip.setData('text/html', Atajo.toHtml(buffer));
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clip, bubbles: true, cancelable: true }));
+      } else if (rich && el?.isContentEditable) document.execCommand('insertHTML', false, Atajo.toHtml(buffer));
       else document.execCommand('insertText', false, rich ? Atajo.toPlain(buffer) : buffer);
       if (cursorAt !== null) moveBack(buffer.length - cursorAt);
       buffer = ''; cursorAt = null;
@@ -285,7 +300,8 @@
   // shortcut: cuenta caracteres del texto plano; con formato enriquecido el cursor puede quedar corrido.
   function moveBack(n) {
     const el = active();
-    if (isText(el)) { const p = el.selectionStart - n; el.setSelectionRange(p, p); }
+    if (docsInput) for (let i = 0; i < n; i++) pressKey('left');
+    else if (isText(el)) { const p = el.selectionStart - n; el.setSelectionRange(p, p); }
     else for (let i = 0; i < n; i++) getSelection().modify('move', 'backward', 'character');
   }
   // shortcut: los eventos sintéticos no activan atajos nativos del navegador; Tab y Enter se simulan a mano.
@@ -295,7 +311,10 @@
     const key = { tab: 'Tab', enter: 'Enter', escape: 'Escape', esc: 'Escape', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', backspace: 'Backspace' }[name] || name;
     const el = active() || document.body;
     const opts = { key, bubbles: true, cancelable: true, composed: true, shiftKey: keys.includes('shift'), ctrlKey: keys.includes('ctrl'), altKey: keys.includes('alt'), metaKey: keys.includes('meta') || keys.includes('cmd') };
-    const go = el.dispatchEvent(new KeyboardEvent('keydown', opts));
+    // keyCode es viejo, pero Google Docs y otros editores lo siguen usando.
+    opts.keyCode = opts.which = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key] ?? key.toUpperCase().charCodeAt(0);
+    const event = type => new KeyboardEvent(type, opts);
+    const go = el.dispatchEvent(event('keydown'));
     if (go && !opts.ctrlKey && !opts.metaKey && !opts.altKey) {
       if (key === 'Tab') {
         const all = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[contenteditable=""],[contenteditable="true"],[tabindex]')]
@@ -308,7 +327,7 @@
       } else if (key === 'Backspace') document.execCommand('delete');
       else if (key.length === 1) document.execCommand('insertText', false, key);
     }
-    el.dispatchEvent(new KeyboardEvent('keyup', opts));
+    el.dispatchEvent(event('keyup'));
   }
 
   // Formulario en shadow DOM cerrado: la página no puede leerlo ni hacerle clic.
@@ -357,7 +376,7 @@
       const watch = setInterval(() => host.isConnected || done(false), 300);
       closeForm = () => dialog.close('no');
       dialog.addEventListener('close', () => done(dialog.returnValue === 'ok'));
-      document.documentElement.append(host);
+      ui.documentElement.append(host);
       dialog.showModal();
       update().then(() => box.querySelector('input,select,textarea')?.focus());
     });

@@ -33,7 +33,7 @@ Funciones: upper, lower, proper, trim, len, substring, replace, split, join, con
 Para una llave literal: `\{`.
 
 ## Límites
-- No funciona en Google Docs, en páginas `chrome://` ni en la Chrome Web Store.
+- No funciona en páginas `chrome://` ni en la Chrome Web Store. En Google Docs funciona "pegando" el texto (soporte nuevo, puede fallar si Google cambia el editor).
 - Sin sincronización en la nube ni equipos: se comparte con Exportar/Importar.
 - Algunos sitios ignoran las teclas simuladas. Tab y Enter están emulados.
 - La sintaxis se parece a la de Text Blaze pero no es 100% compatible, y no importa sus archivos.
