@@ -2,4 +2,4 @@
 
 ## Checklist
 - [ ] Anoté el cambio en `CHANGELOG.md`, en "Sin publicar"
-- [ ] `node atajo/test.js` pasa
+- [ ] `node arbsnip/test.js` pasa

@@ -5,7 +5,7 @@ Expansor de texto para Chrome, Edge, Brave y otros navegadores Chromium. Sin cue
 ## Instalar
 1. Descargá o cloná este repo.
 2. Abrí `chrome://extensions` y activá **Modo de desarrollador**.
-3. **Cargar descomprimida** y elegí la carpeta `atajo` (se llama así para que una instalación existente no pierda sus datos).
+3. **Cargar descomprimida** y elegí la carpeta `arbsnip`.
 4. Recargá las pestañas que ya estaban abiertas. Probá `/hola` en cualquier campo de texto.
 
 `Alt+Shift+S` abre el buscador de snippets.
@@ -19,7 +19,7 @@ Expansor de texto para Chrome, Edge, Brave y otros navegadores Chromium. Sin cue
 | Lógica | `{if: x > 3}...{elseif: x = 1}...{else}...{endif}` |
 | Repetición | `{repeat: 3}...{endrepeat}` `{repeat: for x in [1,2]}{=x}{endrepeat}` |
 | Fecha y hora | `{time: DD/MM/YYYY HH:mm; shift=+1W -2D}` (texto literal entre corchetes: `D [de] MMMM`) |
-| Contexto | `{clipboard}` `{cursor}` `{site: title}` `{site: text; selector=h1}` `{import: /atajo}` |
+| Contexto | `{clipboard}` `{cursor}` `{site: title}` `{site: text; selector=h1}` `{import: /firma}` |
 | Web | `{urlload: https://...; path=a.b; name=var}` `{urlsend: https://...; body=...}` |
 | IA | `{ai: instrucción}` (requiere tu clave de API, en Ajustes) |
 | Automatización | `{key: tab}` `{key: enter}` `{click: selector=#id}` `{wait: 2s}` |
@@ -53,6 +53,6 @@ Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botó
 ## Editor visual
 Escribí el mensaje y sumá funciones con los botones de la izquierda (clic o arrastrar): aparecen como etiquetas dentro del texto. Tocá una para cambiar sus opciones. **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
 
-Pruebas: `node atajo/test.js`
+Pruebas: `node arbsnip/test.js`
 
 Cada PR tiene que anotar su cambio en [CHANGELOG.md](CHANGELOG.md).

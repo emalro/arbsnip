@@ -3,6 +3,7 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- La carpeta de la extensión pasa de `atajo` a `arbsnip`, y el README usa el nombre nuevo. Si tenías la versión anterior instalada, exportá tus snippets antes de cargar la carpeta nueva.
 
 ## 2.2.0
 - La app pasa a llamarse Arbsnip (antes Atajo), con logo "A".
