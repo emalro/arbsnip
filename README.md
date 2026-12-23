@@ -53,6 +53,6 @@ Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botó
 ## Editor visual
 Escribí el mensaje y sumá funciones con los botones de la izquierda (clic o arrastrar): aparecen como etiquetas dentro del texto. Tocá una para cambiar sus opciones. **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
 
-Pruebas: `node arbsnip/test.js`
+Pruebas: `node arbsnip/test.js`. En Chrome real: `npm i -D playwright && CHROME=/ruta/a/chrome node e2e.js`.
 
 Cada PR tiene que anotar su cambio en [CHANGELOG.md](CHANGELOG.md).
