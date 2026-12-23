@@ -422,3 +422,9 @@ chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 
   select(snippets[0]?.id || null);
   if (location.hash === '#draft') await openDraft();
 });
+
+// Firefox no da el permiso de las páginas al instalar: hay que pedirlo (y solo con un clic).
+const ALL = { origins: ['<all_urls>'] };
+const checkPerm = () => chrome.permissions.contains(ALL).then(ok => { $('perm').hidden = ok; });
+$('permbtn').onclick = () => chrome.permissions.request(ALL).then(checkPerm);
+checkPerm();

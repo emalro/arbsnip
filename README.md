@@ -1,12 +1,19 @@
 # Arbsnip
 
-Expansor de texto para Chrome, Edge, Brave y otros navegadores Chromium. Sin cuenta y sin límites.
+Expansor de texto para Chrome, Edge, Brave, otros navegadores Chromium y Firefox. Sin cuenta y sin límites.
 
 ## Instalar
 1. Descargá o cloná este repo.
 2. Abrí `chrome://extensions` y activá **Modo de desarrollador**.
 3. **Cargar descomprimida** y elegí la carpeta `arbsnip`.
 4. Recargá las pestañas que ya estaban abiertas. Probá `/hola` en cualquier campo de texto.
+
+### Firefox (140 o más nuevo)
+1. Abrí `about:debugging#/runtime/this-firefox` y tocá **Cargar complemento temporal**.
+2. Elegí `arbsnip/manifest.json`.
+3. En la página de Arbsnip que se abre, tocá **Permitir en todas las páginas** (Firefox no lo da solo).
+
+Un complemento temporal se borra al cerrar Firefox. Para que quede instalado, hay que firmarlo en [addons.mozilla.org](https://addons.mozilla.org/developers/) (puede ser sin publicarlo). Antes de cerrar Firefox, exportá tus snippets desde Ajustes.
 
 `Alt+Shift+S` abre el buscador de snippets.
 
