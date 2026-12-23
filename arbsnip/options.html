@@ -57,8 +57,13 @@ UY|CL,*,9000,7 días
 <label class="check"><input type="checkbox" id="confetti"> Confeti</label><label class="check"><input type="checkbox" id="anim"> Aviso animado</label>
 <button id="tryfx">Probar animación</button><p><small>Si tu sistema tiene activado “reducir movimiento”, no se muestran.</small></p></div>
 <div class="card narrow"><h2>Copia de seguridad</h2><p>Guardá tus snippets, carpetas y tablas en un archivo, o traelos de uno.</p>
+<label class="check"><input type="checkbox" id="autobackup"> Guardar una copia automática cada día en Descargas › Arbsnip (solo si hubo cambios)</label>
 <div class="actions"><button type="button" id="export">⬇ Exportar</button><label class="btn" tabindex="0" role="button" id="importbtn">⬆ Importar<input id="import" type="file" accept=".json" hidden></label></div></div>
-<div class="card narrow"><h2>Sugerencias</h2><label class="check"><input type="checkbox" id="suggest"> Mostrar atajos sugeridos al escribir /</label></div>
+<div class="card narrow"><h2>Sugerencias</h2><label class="check"><input type="checkbox" id="suggest"> Mostrar atajos sugeridos al empezar a escribir uno</label>
+<p><small>Funciona con atajos que empiezan con un símbolo, como <code>/firma</code> o <code>;firma</code>. Los atajos pueden ser cualquier texto (<code>xfirma</code> también), pero los que empiezan con letra no se sugieren.</small></p></div>
+<div class="card narrow"><h2>Sitios en pausa</h2><p>Arbsnip no expande atajos en estos sitios (uno por línea). También podés pausar el sitio actual desde el botón de Arbsnip en la barra.</p>
+<textarea id="blocked" rows="4" placeholder="chat.example.com" aria-label="Sitios en pausa"></textarea></div>
+<div class="card narrow"><h2>Tema</h2><label>Apariencia<select id="theme"><option value="auto">Como el sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
 <div class="card narrow"><h2>IA</h2><p>Para <code>{ai: instrucción}</code>. Usa tu propia clave de API de Anthropic (se cobra por uso). Se guarda sin cifrar en este navegador.</p>
 <label>Clave<input id="key" type="password" autocomplete="off"></label><label>Modelo<input id="model" placeholder="claude-haiku-5-5"></label><button id="aisave" class="primary">Guardar</button></div></main>
 <script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="options.js"></script>

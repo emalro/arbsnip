@@ -418,6 +418,24 @@
     return rows.filter(r => r.some(Boolean));
   }
 
+  // Lo que se está escribiendo de un atajo que empieza con un símbolo (/, ;, #…), para sugerir.
+  // Los atajos que empiezan con letra o número no sugieren: si no, cualquier palabra abriría la lista.
+  const suggestToken = (before, shortcuts) => {
+    const marks = new Set(shortcuts.map(s => s[0]).filter(c => c && !/[\p{L}\p{N}]/u.test(c)));
+    const word = before.match(/(?:^|\s)(\S+)$/)?.[1];
+    return word && marks.has(word[0]) ? word : '';
+  };
+
+  // Tema elegido a mano: se reescriben las reglas @media(prefers-color-scheme:dark) de una hoja de estilos.
+  const themed = new WeakMap();
+  const applyTheme = (sheet, theme) => {
+    for (const r of sheet?.cssRules || []) {
+      if (!r.media) continue;
+      if (!themed.has(r)) { if (!r.media.mediaText.includes('prefers-color-scheme')) continue; themed.set(r, r.media.mediaText); }
+      r.media.mediaText = theme === 'dark' ? 'all' : theme === 'light' ? 'not all' : themed.get(r);
+    }
+  };
+
   const toCsv = rows => rows.map(r => r.map(c => (/[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
 
   // Carpetas en el orden elegido; las nuevas van al final, alfabéticamente.
@@ -448,6 +466,6 @@
   // Dominios a los que un snippet puede mandar datos; se muestran al importar.
   const networkUses = body => [...body.matchAll(/\{(urlload|urlsend|ai)\s*:\s*([^;}]*)/g)].map(m => (m[1] === 'ai' ? 'IA' : m[2].trim()));
 
-  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, networkUses, parseTables, csvRows, toCsv, matches, closing, folderList, moveFolder, tokenize, splitArgs };
+  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);

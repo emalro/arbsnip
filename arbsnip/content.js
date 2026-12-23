@@ -1,6 +1,6 @@
 (() => {
   let data = { snippets: [], tables: {} };
-  let lastKey = 0, typed = '', busy = false, last = null, closeForm = null, menu = null, suggest = true;
+  let lastKey = 0, typed = '', busy = false, last = null, closeForm = null, menu = null, suggest = true, paused = false, theme = 'auto';
   // Se registra al inicio de la página (document_start) para ganarle a las webs que se quedan con Escape.
   addEventListener('keydown', e => {
     if (menu && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -19,8 +19,12 @@
     e.stopImmediatePropagation();
     closeForm();
   }, true);
-  const load = () => chrome.storage.local.get(['snippets', 'tables', 'suggest']).then(d => {
+  // El sitio de la pestaña, también desde un iframe. shortcut: en Firefox no hay ancestorOrigins y un iframe en blanco no se pausa, mejorarlo si alguien lo nota.
+  const tabSite = (() => { try { return new URL(location.ancestorOrigins?.[location.ancestorOrigins.length - 1] || location.href).hostname; } catch { return ''; } })();
+  const load = () => chrome.storage.local.get(['snippets', 'tables', 'suggest', 'blocked', 'theme']).then(d => {
     suggest = d.suggest !== false;
+    paused = (d.blocked || []).includes(tabSite);
+    theme = d.theme || 'auto';
     data = { snippets: d.snippets || [], tables: Atajo.parseTables(d.tables || {}) };
   });
   load();
@@ -65,7 +69,7 @@
   addEventListener('input', e => {
     const el = target(e);
     hideMenu();
-    if (!e.isTrusted || busy || !isEditable(el) || Date.now() - lastKey > 500) return;
+    if (paused || !e.isTrusted || busy || !isEditable(el) || Date.now() - lastKey > 500) return;
     let before = '', node, offset;
     if (isText(el)) before = el.value.slice(0, el.selectionStart);
     else if (el.isContentEditable) {
@@ -86,7 +90,7 @@
     };
     const snip = data.snippets.filter(s => s.shortcut && before.endsWith(s.shortcut)).sort((a, b) => b.shortcut.length - a.shortcut.length)[0];
     if (snip && e.inputType === 'insertText') return expand(snip, spotFor(snip.shortcut.length));
-    const token = suggest && before.match(/(?:^|\s)(\/\S*)$/)?.[1];
+    const token = suggest && Atajo.suggestToken(before, data.snippets.map(s => s.shortcut));
     if (!token) return;
     const found = data.snippets.filter(s => s.shortcut.startsWith(token)).sort((a, b) => a.shortcut.localeCompare(b.shortcut)).slice(0, 6);
     if (found.length) showMenu(found, spotFor(token.length), caretRect(el));
@@ -140,6 +144,7 @@
     });
     ul.append(Object.assign(document.createElement('small'), { textContent: 'Tab para insertar · ↑↓ para elegir · Esc para cerrar' }));
     ui.documentElement.append(host);
+    root.querySelectorAll('style').forEach(s => Atajo.applyTheme(s.sheet, theme));
     host.showPopover();
     const { innerWidth, innerHeight } = ui.defaultView;
     host.style.left = Math.max(4, Math.min(at.left, innerWidth - 296)) + 'px';
@@ -378,6 +383,7 @@
       closeForm = () => dialog.close('no');
       dialog.addEventListener('close', () => done(dialog.returnValue === 'ok'));
       ui.documentElement.append(host);
+      root.querySelectorAll('style').forEach(s => Atajo.applyTheme(s.sheet, theme));
       dialog.showModal();
       update().then(() => box.querySelector('input,select,textarea')?.focus());
     });
