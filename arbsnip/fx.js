@@ -2,7 +2,7 @@
 (function (root) {
   const COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
   const rand = (a, b) => a + Math.random() * (b - a);
-  function celebrate({ confetti = true, anim = true, x = innerWidth / 2, y = innerHeight / 2, text = 'Insertado' } = {}) {
+  function celebrate({ doc = document, confetti = true, anim = true, x = doc.defaultView.innerWidth / 2, y = doc.defaultView.innerHeight / 2, text = 'Insertado' } = {}) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!confetti && !anim) return;
     const host = document.createElement('atajo-fx');
@@ -30,7 +30,7 @@
       { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.8 },
       { transform: 'translate(-50%,10px)', opacity: 0 },
     ], { duration: 1600 }, '✨ ' + text);
-    document.documentElement.append(host);
+    doc.documentElement.append(host);
     setTimeout(() => host.remove(), 1800);
   }
   root.celebrate = celebrate;
