@@ -44,8 +44,11 @@ UY|CL,*,9000,7 días
 <div id="help"></div></main>
 
 <main id="data" class="tab" hidden><div class="card narrow"><h2>Tablas de datos</h2>
-<p>Pegá un CSV; la primera fila son los nombres de las columnas. Después usalo con <code>{=lookup("clientes", "id", "1", "nombre")}</code> o <code>{repeat: for c in table("clientes")}{=c.nombre} {endrepeat}</code>.</p>
-<label>Tabla<select id="tsel"></select></label><label>Nombre<input id="tname" placeholder="clientes"></label><label>CSV<textarea id="tcsv" rows="8" placeholder="id,nombre&#10;1,Ana"></textarea></label>
+<p>Completá la grilla (o pegá un CSV abajo); la primera fila son los nombres de las columnas. Después usalo con <code>{=lookup("clientes", "id", "1", "nombre")}</code> o <code>{repeat: for c in table("clientes")}{=c.nombre} {endrepeat}</code>.</p>
+<label>Tabla<select id="tsel"></select></label><label>Nombre<input id="tname" placeholder="clientes"></label><div class="tgrid"><table id="tgrid" aria-label="Contenido de la tabla"></table></div>
+<p><button id="addrow">+ Fila</button> <button id="addcol">+ Columna</button> <small>Las columnas que empiezan con <code>=</code> son resultados.</small></p>
+<details><summary>Ver como CSV (para pegar o copiar)</summary><textarea id="tcsv" rows="8" placeholder="id,nombre&#10;1,Ana" aria-label="CSV"></textarea></details>
+<div id="ttest" hidden><h3>Probar reglas</h3><div id="tvals" class="tvals"></div><p id="tout" role="status"></p></div>
 <button id="tsave" class="primary">Guardar tabla</button> <button id="tdel" class="danger">Eliminar tabla</button></div></main>
 
 <main id="settings" class="tab" hidden>
