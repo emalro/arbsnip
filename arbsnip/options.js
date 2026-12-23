@@ -405,7 +405,7 @@ async function openDraft() {
   flash('Poné un atajo y guardá');
 }
 
-chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 'folderOrder']).then(async d => {
+chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 'folderOrder', 'blocked', 'theme', 'autoBackup']).then(async d => {
   snippets = d.snippets || EXAMPLES.map(s => ({ ...s, id: crypto.randomUUID() }));
   if (!d.snippets) await saveSnippets();
   tables = d.tables || {};
@@ -413,6 +413,10 @@ chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 
   $('confetti').checked = d.fx?.confetti ?? true;
   $('anim').checked = d.fx?.anim ?? true;
   $('suggest').checked = d.suggest !== false;
+  $('blocked').value = (d.blocked || []).join('\n');
+  $('theme').value = d.theme || 'auto';
+  showTheme(d.theme);
+  $('autobackup').checked = !!d.autoBackup && await chrome.permissions.contains({ permissions: ['downloads'] });
   $('key').value = d.ai?.key || '';
   $('model').value = d.ai?.model || '';
   const all = Object.values(d.stats || {});
@@ -428,3 +432,21 @@ const ALL = { origins: ['<all_urls>'] };
 const checkPerm = () => chrome.permissions.contains(ALL).then(ok => { $('perm').hidden = ok; });
 $('permbtn').onclick = () => chrome.permissions.request(ALL).then(checkPerm);
 checkPerm();
+
+$('blocked').onchange = () => {
+  const blocked = [...new Set($('blocked').value.split('\n').map(l => l.trim().replace(/^\w+:\/\//, '').split('/')[0].toLowerCase()).filter(Boolean))];
+  $('blocked').value = blocked.join('\n');
+  chrome.storage.local.set({ blocked });
+};
+function showTheme(theme) {
+  for (const sheet of document.styleSheets) Atajo.applyTheme(sheet, theme);
+  document.documentElement.style.colorScheme = theme === 'light' || theme === 'dark' ? theme : '';
+}
+$('theme').onchange = () => { chrome.storage.local.set({ theme: $('theme').value }); showTheme($('theme').value); };
+// La descarga es un permiso opcional: se pide recién al activar la copia.
+$('autobackup').onchange = async () => {
+  const on = $('autobackup').checked && await chrome.permissions.request({ permissions: ['downloads'] });
+  $('autobackup').checked = on;
+  await chrome.storage.local.set({ autoBackup: on });
+  if (on && await chrome.runtime.sendMessage({ type: 'backup' }).then(r => r?.data)) flash('Copia guardada en Descargas › Arbsnip');
+};

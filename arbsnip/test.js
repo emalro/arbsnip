@@ -56,6 +56,11 @@ const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env
   // cada ejemplo de la guía tiene que ejecutarse
   for (const h of require('./help.js')) await run(h.code, { tables: t, snippets: [{ shortcut: '/hola', body: 'hola' }], fetch: async () => '{"valor":1}' });
   for (const csv of ['a,"b,c"\n"di ""x""",\n1,2', 'x']) assert.equal(A.toCsv(A.csvRows(csv)), csv); // la grilla no cambia el CSV
+  const sc = ['/hola', ';firma', 'xx'];
+  assert.equal(A.suggestToken('hola ;fi', sc), ';fi');
+  assert.equal(A.suggestToken('/h', sc), '/h');
+  assert.equal(A.suggestToken('casa x', sc), ''); // los atajos con letra no abren sugerencias
+  assert.equal(A.suggestToken('a#b', sc), '');
   console.log('OK');
 })();
 

@@ -51,7 +51,11 @@ Los efectos al insertar se apagan en Ajustes. La pestaña **Guía** explica cada
 Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botón de recargar en `chrome://extensions` y recargá las pestañas. No elimines la extensión, porque se borran tus snippets.
 
 - **Guardar selección:** seleccioná texto en una web, clic derecho, **Guardar en Arbsnip**.
-- **Sugerencias:** al escribir `/` aparece la lista; `Tab` inserta, las flechas eligen y `Esc` la cierra. Se apaga en Ajustes.
+- **Atajos:** pueden ser cualquier texto (`/firma`, `;firma`, `xfirma`).
+- **Sugerencias:** al empezar a escribir un atajo que arranca con un símbolo (`/`, `;`, `#`…) aparece la lista; `Tab` inserta, las flechas eligen y `Esc` la cierra. Se apaga en Ajustes.
+- **Sitios en pausa:** el botón de la barra pausa Arbsnip en el sitio actual; la lista se edita en Ajustes.
+- **Copia automática:** opcional, en Ajustes. Guarda un archivo por día en Descargas › Arbsnip, solo si hubo cambios. Pide permiso de descargas al activarla.
+- **Tema:** claro, oscuro o como el sistema, en Ajustes.
 - **Probar:** el botón del editor inserta el snippet en el campo de prueba sin guardarlo.
 
 - **Carpetas:** ✎ o doble clic para renombrar; arrastralas (o `Alt`+`↑`/`↓`) para ordenarlas. Arrastrá un snippet a otra carpeta para moverlo.

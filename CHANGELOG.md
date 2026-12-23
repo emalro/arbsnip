@@ -3,6 +3,10 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Copia de seguridad automática (opcional, en Ajustes): una vez por día guarda un archivo en Descargas › Arbsnip, solo si hubo cambios.
+- Sitios en pausa: Arbsnip no expande atajos ahí. Se pausa el sitio actual desde el botón de la barra o se edita la lista en Ajustes.
+- Las sugerencias funcionan con atajos que empiezan con cualquier símbolo (`;firma`, `#dir`), no solo `/`.
+- Tema claro u oscuro a mano, además de "como el sistema".
 - Compatible con Firefox 140 o más nuevo (instalación en el README). En Firefox, Arbsnip pide el permiso para funcionar en las páginas la primera vez.
 - Las tablas de Datos se editan en una grilla (agregar y borrar filas y columnas) y las tablas de decisión tienen un probador: completás los valores y ves qué filas cumplen y qué devuelve `decide()`. El CSV sigue disponible.
 - Si no hay un campo donde insertar, o la página bloquea extensiones, el buscador copia el snippet al portapapeles (los campos del formulario quedan con su valor inicial).

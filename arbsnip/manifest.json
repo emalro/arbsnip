@@ -8,7 +8,8 @@
     "unlimitedStorage",
     "clipboardRead",
     "activeTab",
-    "contextMenus"
+    "contextMenus",
+    "alarms"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -69,5 +70,8 @@
         ]
       }
     }
-  }
+  },
+  "optional_permissions": [
+    "downloads"
+  ]
 }

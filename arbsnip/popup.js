@@ -35,3 +35,22 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables']).then(({ snippets
   q.onkeydown = e => { if (e.key === 'Enter' && shown[0]) insert(shown[0]); };
   draw();
 });
+
+// Pausar o reactivar Arbsnip en el sitio de la pestaña actual, y el tema elegido.
+chrome.storage.local.get(['blocked', 'theme']).then(async ({ blocked = [], theme }) => {
+  for (const sheet of document.styleSheets) Atajo.applyTheme(sheet, theme);
+  if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let site;
+  try { site = /^https?:$/.test(new URL(tab.url).protocol) && new URL(tab.url).hostname; } catch {}
+  if (!site) return;
+  const button = document.getElementById('site');
+  const draw = () => { button.textContent = blocked.includes(site) ? `▶ Reactivar en ${site}` : `⏸ Pausar en ${site}`; };
+  button.hidden = false;
+  draw();
+  button.onclick = async () => {
+    blocked = blocked.includes(site) ? blocked.filter(h => h !== site) : [...blocked, site];
+    await chrome.storage.local.set({ blocked });
+    draw();
+  };
+});
