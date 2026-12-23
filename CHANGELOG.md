@@ -1,0 +1,46 @@
+# Changelog
+
+Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
+
+## Sin publicar
+
+## 2.2.0
+- La app pasa a llamarse Arbsnip (antes Atajo), con logo "A".
+- `hoy()` / `hoy(N)` en fórmulas y como valor inicial de campos de fecha.
+
+## 2.1.0
+- "+ Nuevo" en la barra del editor; Exportar/Importar pasan a Ajustes.
+- Guía reescrita para los modos Visual y Código.
+- Corregido el botón de probar animación en Ajustes.
+
+## 2.0.0
+- Editor visual por defecto, con bloques y opciones en lenguaje simple. El modo código sigue disponible.
+
+## 1.6.0
+- Vista interactiva: los campos se completan dentro del texto.
+- `{error: ...}` bloquea la inserción; Enter inserta.
+
+## 1.5.0
+- Los snippets se arrastran de una carpeta a otra.
+
+## 1.4.0
+- Carpetas renombrables y ordenables.
+
+## 1.3.0
+- Clic derecho para guardar texto seleccionado como snippet.
+- Sugerencias al escribir `/`; botón Probar en el editor.
+- Corregido `{key: tab}` en editores enriquecidos.
+
+## 1.2.2
+- El formulario de inserción sigue el modo oscuro del sistema.
+
+## 1.2.1
+- Corregidos: formulario que no se cerraba con Escape, atajo que quedaba seleccionado al cancelar y atajos trabados si la web borraba el formulario.
+
+## 1.2.0
+- Tablas de decisión (`decide`, `decide_all`).
+- Resaltado de sintaxis en el editor y la guía.
+
+## 1.1.0
+- Confeti y aviso animado al insertar.
+- Interfaz rediseñada con pestañas e iconos; pestaña Guía.

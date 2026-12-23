@@ -1,0 +1,347 @@
+(() => {
+  let data = { snippets: [], tables: {} };
+  let lastKey = 0, busy = false, last = null, closeForm = null, menu = null, suggest = true;
+  // Se registra al inicio de la página (document_start) para ganarle a las webs que se quedan con Escape.
+  addEventListener('keydown', e => {
+    if (menu && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      // Enter solo elige si ya te moviste con las flechas: en un chat, Enter tiene que seguir enviando.
+      const pick = (e.key === 'Tab' && !e.shiftKey) || (e.key === 'Enter' && menu.moved);
+      if (step || pick || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (step) mark(menu.index + step, true); else if (pick) choose(menu.index); else hideMenu();
+        return;
+      }
+    }
+    if (!closeForm || !e.isTrusted || e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeForm();
+  }, true);
+  const load = () => chrome.storage.local.get(['snippets', 'tables', 'suggest']).then(d => {
+    suggest = d.suggest !== false;
+    data = { snippets: d.snippets || [], tables: Atajo.parseTables(d.tables || {}) };
+  });
+  load();
+  chrome.storage.onChanged.addListener(load);
+
+  const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && typeof el.selectionStart === 'number' && el.type !== 'password'));
+  // En las páginas de la propia extensión solo funciona en el campo de prueba, no en el editor.
+  const ownPage = location.protocol === 'chrome-extension:';
+  const isEditable = el => (isText(el) || el?.isContentEditable) && (!ownPage || el.id === 'try');
+  const target = e => e.composedPath()[0];
+
+  // Solo teclas reales disparan snippets: así una página no puede forzar una expansión (y leer tu portapapeles).
+  addEventListener('keydown', e => { if (e.isTrusted) lastKey = Date.now(); }, true);
+  addEventListener('focusin', e => { if (isEditable(target(e))) { last = { el: target(e) }; chrome.runtime.sendMessage({ type: 'focus' }); } }, true);
+  addEventListener('focusout', e => { if (last?.el === target(e)) last = snapshot(target(e)); }, true);
+
+  function snapshot(el) {
+    if (isText(el)) return { el, start: el.selectionStart, end: el.selectionEnd };
+    const sel = el.getRootNode().getSelection?.() || getSelection();
+    return { el, range: sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
+  }
+  function restore(s) {
+    s.el.focus();
+    if (s.start !== undefined) s.el.setSelectionRange(s.start, s.end);
+    else if (s.range) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(s.range); }
+  }
+
+  addEventListener('input', e => {
+    const el = target(e);
+    hideMenu();
+    if (!e.isTrusted || busy || !isEditable(el) || Date.now() - lastKey > 500) return;
+    let before, node, offset;
+    if (isText(el)) before = el.value.slice(0, el.selectionStart);
+    else {
+      const sel = el.getRootNode().getSelection?.() || getSelection();
+      node = sel.anchorNode; offset = sel.anchorOffset;
+      if (node?.nodeType !== 3) return;
+      before = node.data.slice(0, offset);
+    }
+    const spotFor = length => {
+      if (isText(el)) return { el, start: el.selectionStart - length, end: el.selectionStart, typed: true };
+      const range = document.createRange();
+      range.setStart(node, offset - length);
+      range.setEnd(node, offset);
+      return { el, range, typed: true };
+    };
+    const snip = data.snippets.filter(s => s.shortcut && before.endsWith(s.shortcut)).sort((a, b) => b.shortcut.length - a.shortcut.length)[0];
+    if (snip && e.inputType === 'insertText') return expand(snip, spotFor(snip.shortcut.length));
+    const token = suggest && before.match(/(?:^|\s)(\/\S*)$/)?.[1];
+    if (!token) return;
+    const found = data.snippets.filter(s => s.shortcut.startsWith(token)).sort((a, b) => a.shortcut.localeCompare(b.shortcut)).slice(0, 6);
+    if (found.length) showMenu(found, spotFor(token.length), caretRect(el));
+  }, true);
+
+  // Posición del cursor. En input/textarea se mide con una copia invisible del texto.
+  function caretRect(el) {
+    const box = el.getBoundingClientRect();
+    if (!isText(el)) {
+      const r = (el.getRootNode().getSelection?.() || getSelection()).getRangeAt(0).getBoundingClientRect();
+      return r.height ? r : box;
+    }
+    const css = getComputedStyle(el), copy = document.createElement('div'), caret = document.createElement('span');
+    for (const p of ['font', 'padding', 'border', 'width', 'boxSizing', 'letterSpacing', 'lineHeight', 'textTransform', 'textIndent', 'overflowWrap']) copy.style[p] = css[p];
+    Object.assign(copy.style, { position: 'fixed', left: box.left + 'px', top: box.top + 'px', visibility: 'hidden', whiteSpace: el.tagName === 'INPUT' ? 'pre' : 'pre-wrap' });
+    copy.textContent = el.value.slice(0, el.selectionStart);
+    caret.textContent = '\u200b';
+    copy.append(caret);
+    document.documentElement.append(copy);
+    const r = caret.getBoundingClientRect();
+    copy.remove();
+    return { left: Math.min(r.left - el.scrollLeft, box.right), bottom: Math.min(r.bottom - el.scrollTop, box.bottom), top: r.top - el.scrollTop };
+  }
+
+  function showMenu(found, spot, at) {
+    const host = document.createElement('atajo-menu');
+    host.popover = 'manual'; // capa superior: queda por encima de modales de la web
+    host.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible';
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = `<style>
+      ul{color-scheme:light dark;list-style:none;margin:0;padding:5px;width:280px;background:#fff;color:#1e1b33;border:1px solid #d9d6ee;border-radius:12px;box-shadow:0 12px 32px #1e1b4b40;font:13px system-ui}
+      li{display:flex;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;cursor:pointer;white-space:nowrap} li span{overflow:hidden;text-overflow:ellipsis}
+      li[aria-selected=true]{background:#6366f126} code{opacity:.65} small{display:block;padding:4px 9px 2px;opacity:.55;font-size:11px}
+      @media(prefers-color-scheme:dark){ul{background:#1b1a2e;color:#eceafc;border-color:#34314f}}
+    </style><ul role="listbox"></ul>`;
+    const ul = root.querySelector('ul');
+    const items = found.map((s, i) => {
+      const li = document.createElement('li'), name = document.createElement('span'), code = document.createElement('code');
+      li.setAttribute('role', 'option');
+      name.textContent = s.name;
+      code.textContent = s.shortcut;
+      li.append(name, code);
+      li.onmousedown = e => { e.preventDefault(); if (e.isTrusted) choose(i); };
+      ul.append(li);
+      return li;
+    });
+    ul.append(Object.assign(document.createElement('small'), { textContent: 'Tab para insertar · ↑↓ para elegir · Esc para cerrar' }));
+    document.documentElement.append(host);
+    host.showPopover();
+    host.style.left = Math.max(4, Math.min(at.left, innerWidth - 296)) + 'px';
+    const height = ul.offsetHeight;
+    host.style.top = (at.bottom + height + 6 > innerHeight ? Math.max(4, at.top - height - 6) : at.bottom + 6) + 'px';
+    menu = { host, items, found, spot, index: 0, moved: false };
+    mark(0);
+  }
+  function mark(i, moved = false) {
+    menu.index = (i + menu.items.length) % menu.items.length;
+    menu.moved ||= moved;
+    menu.items.forEach((li, n) => li.setAttribute('aria-selected', n === menu.index));
+  }
+  function choose(i) {
+    const { found, spot } = menu;
+    hideMenu();
+    restore(spot);
+    expand(found[i], spot);
+  }
+  function hideMenu() { menu?.host.remove(); menu = null; }
+  for (const type of ['mousedown', 'focusout', 'scroll']) addEventListener(type, e => { if (menu && !e.composedPath().includes(menu.host)) hideMenu(); }, true);
+
+  // "Probar" del editor: inserta el snippet, aunque no esté guardado, en el campo de prueba.
+  globalThis.atajoTry = (snip, el) => {
+    if (busy) return;
+    el.textContent = '';
+    el.focus();
+    expand(snip, { ...snapshot(el), test: true });
+  };
+
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg.type === 'selection') {
+      const el = active();
+      reply(isText(el) ? el.value.slice(el.selectionStart, el.selectionEnd) : String(getSelection()));
+      return;
+    }
+    const snip = data.snippets.find(s => s.id === msg.id);
+    if (msg.type !== 'insert' || !snip) return;
+    if (!last?.el.isConnected) return alert('Arbsnip: hacé clic primero en un campo de texto.');
+    const spot = 'start' in last || 'range' in last ? last : snapshot(last.el);
+    expand(snip, spot);
+  });
+
+  async function call(msg) {
+    const res = await chrome.runtime.sendMessage(msg);
+    if (res.error) throw Error(res.error);
+    return res.data;
+  }
+  function readClipboard() {
+    const t = document.createElement('textarea');
+    t.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(t);
+    t.focus();
+    document.execCommand('paste');
+    const v = t.value;
+    t.remove();
+    return v;
+  }
+  function site(what, selector) {
+    if (selector) return document.querySelector(selector)?.innerText.trim() || '';
+    return { url: location.href, domain: location.hostname, title: document.title, selection: String(getSelection()) }[what] || '';
+  }
+
+  async function expand(snip, spot) {
+    busy = true;
+    try {
+      // Se expanden también los {import} para saber si hace falta el portapapeles.
+      const bodies = [snip.body, ...data.snippets.filter(s => snip.body.includes('{import')).map(s => s.body)];
+      const clipboard = bodies.some(b => b.includes('{clipboard')) ? readClipboard() : '';
+      const cache = new Map();
+      const env = {
+        values: {}, tables: data.tables, snippets: data.snippets, clipboard, site, final: false,
+        fetch: req => { if (!cache.has(req.url)) cache.set(req.url, call({ type: 'fetch', req })); return cache.get(req.url); },
+        ai: prompt => call({ type: 'ai', prompt }),
+      };
+      let out = await Atajo.render(snip.body, env);
+      if (out.fields.length && !(await askForm(snip, env))) {
+        restore(spot);
+        // Al cancelar, el cursor queda después del atajo: si queda seleccionado, lo próximo que escribís lo borra.
+        if (spot.typed) { if (isText(spot.el)) spot.el.setSelectionRange(spot.end, spot.end); else getSelection().collapseToEnd(); }
+        return;
+      }
+      env.final = true;
+      out = await Atajo.render(snip.body, env);
+      if (out.warnings.length) throw Error(out.warnings.join('\n'));
+      restore(spot);
+      await play(out.parts, snip.rich);
+      const { fx = {} } = await chrome.storage.local.get('fx');
+      celebrate({ ...fx, ...origin(), text: snip.name });
+      const chars = out.parts.reduce((n, p) => n + (p.type === 'text' ? p.v.length : 0), 0);
+      const { stats = {} } = await chrome.storage.local.get('stats');
+      const s = stats[snip.id] || { uses: 0, saved: 0 };
+      stats[snip.id] = { uses: s.uses + 1, saved: s.saved + Math.max(0, chars - snip.shortcut.length) };
+      if (!spot.test) await chrome.storage.local.set({ stats });
+    } catch (e) {
+      alert('Arbsnip: ' + e.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  // El confeti sale del cursor; si el campo no lo informa, del campo mismo.
+  function origin() {
+    const el = active(), sel = getSelection();
+    let r = el?.isContentEditable && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    if (!r?.height) r = el?.getBoundingClientRect();
+    return r?.height ? { x: r.left + Math.min(r.width / 2, 200), y: r.top + r.height / 2 } : {};
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const active = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+
+  async function play(parts, rich) {
+    // Borra el atajo aunque el snippet no produzca texto.
+    if (!parts.some(p => p.type === 'text' && p.v) && !collapsed()) document.execCommand('delete');
+    let buffer = '', cursorAt = null;
+    const flush = () => {
+      if (!buffer) return;
+      const el = active();
+      if (rich && el?.isContentEditable) document.execCommand('insertHTML', false, Atajo.toHtml(buffer));
+      else document.execCommand('insertText', false, rich ? Atajo.toPlain(buffer) : buffer);
+      if (cursorAt !== null) moveBack(buffer.length - cursorAt);
+      buffer = ''; cursorAt = null;
+    };
+    for (const p of parts) {
+      if (p.type === 'text') buffer += p.v;
+      else if (p.type === 'cursor') cursorAt = buffer.length;
+      else {
+        flush();
+        if (p.type === 'wait') await sleep(p.ms);
+        else if (p.type === 'key') pressKey(p.v);
+        else if (p.type === 'click' && ownPage) continue; // no apretar botones del propio editor
+        else if (p.type === 'click') {
+          const el = p.selector ? document.querySelector(p.selector) : active();
+          if (!el) throw Error('No encontré ' + p.selector);
+          el.click();
+          if (isEditable(el)) el.focus();
+        } else if (p.type === 'send') await call({ type: 'fetch', req: p.req });
+        await sleep(50);
+      }
+    }
+    flush();
+  }
+  function collapsed() {
+    const el = active();
+    return isText(el) ? el.selectionStart === el.selectionEnd : getSelection().isCollapsed;
+  }
+  // shortcut: cuenta caracteres del texto plano; con formato enriquecido el cursor puede quedar corrido.
+  function moveBack(n) {
+    const el = active();
+    if (isText(el)) { const p = el.selectionStart - n; el.setSelectionRange(p, p); }
+    else for (let i = 0; i < n; i++) getSelection().modify('move', 'backward', 'character');
+  }
+  // shortcut: los eventos sintéticos no activan atajos nativos del navegador; Tab y Enter se simulan a mano.
+  function pressKey(combo) {
+    const keys = combo.toLowerCase().split('-');
+    const name = keys.pop();
+    const key = { tab: 'Tab', enter: 'Enter', escape: 'Escape', esc: 'Escape', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', backspace: 'Backspace' }[name] || name;
+    const el = active() || document.body;
+    const opts = { key, bubbles: true, cancelable: true, composed: true, shiftKey: keys.includes('shift'), ctrlKey: keys.includes('ctrl'), altKey: keys.includes('alt'), metaKey: keys.includes('meta') || keys.includes('cmd') };
+    const go = el.dispatchEvent(new KeyboardEvent('keydown', opts));
+    if (go && !opts.ctrlKey && !opts.metaKey && !opts.altKey) {
+      if (key === 'Tab') {
+        const all = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[contenteditable=""],[contenteditable="true"],[tabindex]')]
+          .filter(x => !x.disabled && (x.tabIndex >= 0 || (x.isContentEditable && !x.hasAttribute('tabindex'))) && x.getClientRects().length);
+        all[(all.indexOf(el) + (opts.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
+      } else if (key === 'Enter') {
+        if (el.tagName === 'INPUT') el.form?.requestSubmit();
+        else if (el.tagName === 'BUTTON') el.click();
+        else document.execCommand('insertLineBreak');
+      } else if (key === 'Backspace') document.execCommand('delete');
+      else if (key.length === 1) document.execCommand('insertText', false, key);
+    }
+    el.dispatchEvent(new KeyboardEvent('keyup', opts));
+  }
+
+  // Formulario en shadow DOM cerrado: la página no puede leerlo ni hacerle clic.
+  function askForm(snip, env) {
+    return new Promise(resolve => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML = `<style>${formView.CSS}
+        dialog{width:min(540px,92vw);max-height:85vh;border:0;border-radius:18px;padding:0;font:14px system-ui;background:#fff;color:#1e1b33;box-shadow:0 24px 70px #1e1b4b55;overflow:auto;animation:in .22s cubic-bezier(.2,.9,.3,1.3)}
+        @keyframes in{from{opacity:0;transform:translateY(14px) scale(.95)}} @media(prefers-reduced-motion:reduce){dialog{animation:none}}
+        dialog::backdrop{background:#1e1b4b66;backdrop-filter:blur(3px)} p{color:#e11d48;margin:0 20px 12px;white-space:pre-wrap} p:empty{display:none} h3{margin:0;padding:16px 20px;font-size:16px;color:#fff;background:linear-gradient(135deg,#6366f1,#a855f7,#ec4899)}
+        form>div{padding:14px 20px;max-height:52vh;overflow:auto}
+        :focus-visible{outline:2px solid #6366f1;outline-offset:1px}
+        footer{text-align:right;padding:0 20px 18px} button{padding:9px 18px;border:0;border-radius:10px;font:600 13px system-ui;cursor:pointer;margin-left:8px;background:#eeedf8;color:#1e1b33}
+        button:disabled{opacity:.45;cursor:not-allowed}[value=ok]{background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff}
+        dialog{color-scheme:light dark}
+        @media(prefers-color-scheme:dark){dialog{background:#1b1a2e;color:#eceafc;box-shadow:0 24px 70px #000a} dialog::backdrop{background:#0008}
+        button{background:#2b2945;color:#eceafc}}
+      </style><dialog><form method="dialog"><h3></h3><div></div><p role="alert"></p><footer><button value="no" formnovalidate>Cancelar</button><button value="ok">Insertar (Enter)</button></footer></form></dialog>`;
+      const [dialog, form, box, warning, ok] = ['dialog', 'form', 'div', 'p', '[value=ok]'].map(s => root.querySelector(s));
+      root.querySelector('h3').textContent = snip.name;
+      let version = 0;
+      const view = formView(box, env.values, update);
+      async function update() {
+        const mine = ++version;
+        try {
+          const out = await Atajo.render(snip.body, { ...env, inline: true });
+          if (mine !== version) return;
+          view(out, { rich: snip.rich ? Atajo.toHtml : null });
+          warning.textContent = out.warnings.filter(w => !out.parts.some(p => p.type === 'error' && p.v === w)).map(w => '⚠ ' + w).join('\n');
+          ok.disabled = out.warnings.length > 0;
+        } catch (e) {
+          warning.textContent = '⚠ ' + e.message;
+          ok.disabled = true;
+        }
+      }
+      for (const type of ['keydown', 'keyup', 'keypress', 'input']) host.addEventListener(type, e => e.stopPropagation());
+      // Enter inserta (en un párrafo hace falta Ctrl). Sin esto, Enter activaría el primer botón: Cancelar.
+      form.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.target.tagName === 'BUTTON' || (e.target.tagName === 'TEXTAREA' && !e.ctrlKey && !e.metaKey)) return;
+        e.preventDefault();
+        if (!ok.disabled) dialog.close('ok');
+      });
+      const done = ok => { closeForm = null; clearInterval(watch); host.remove(); resolve(ok); };
+      // Si la web borra el formulario, no hay evento 'close' y los atajos quedarían trabados.
+      const watch = setInterval(() => host.isConnected || done(false), 300);
+      closeForm = () => dialog.close('no');
+      dialog.addEventListener('close', () => done(dialog.returnValue === 'ok'));
+      document.documentElement.append(host);
+      dialog.showModal();
+      update().then(() => box.querySelector('input,select,textarea')?.focus());
+    });
+  }
+})();

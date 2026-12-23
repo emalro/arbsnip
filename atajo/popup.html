@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>body{width:340px}header{padding:10px 14px}main{padding:12px}ul{list-style:none;padding:0;margin:10px 0;max-height:340px;overflow:auto}
+li button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border-color:transparent;margin-bottom:2px}li button:hover,li button:focus{background:var(--soft);transform:none}#edit{width:100%}</style>
+<header><img src="icon48.png" alt="" width="24" height="24"><h1>Arbsnip</h1></header>
+<main>
+<input id="q" placeholder="🔍 Buscar (Enter inserta el primero)" autofocus aria-label="Buscar snippet">
+<ul id="list"></ul>
+<button id="edit" class="primary">Administrar snippets y ver la guía</button>
+</main>
+<script src="engine.js"></script><script src="popup.js"></script>

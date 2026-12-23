@@ -1,0 +1,358 @@
+const $ = id => document.getElementById(id);
+const form = $('editor'), F = form.elements;
+let snippets = [], tables = {}, current = null, dirty = false;
+
+const EXAMPLES = [
+  { name: 'Saludo', shortcut: '/hola', folder: 'Ejemplos', body: 'Hola {formtext: name=nombre}, ¿cómo estás?\n\nSaludos{cursor}' },
+  { name: 'Seguimiento', shortcut: '/seg', folder: 'Ejemplos', body: 'Hola {formtext: name=cliente},\n\nTu pedido es {formmenu: name=estado; en preparación; enviado; entregado}.\n{if: estado = "enviado"}Llega el {time: dddd D [de] MMMM; shift=+3D}.\n{endif}{formtoggle: name=descuento}Te dejamos un 10% en tu próxima compra.\n{endformtoggle}\nGracias.' },
+  { name: 'Presupuesto', shortcut: '/pres', folder: 'Ejemplos', body: 'Cantidad: {formtext: name=cantidad; default=1}\nPrecio: ${formtext: name=precio; default=100}\nTotal con IVA: ${=round(cantidad * precio * 1.21, 2)}' },
+];
+const saveSnippets = () => chrome.storage.local.set({ snippets });
+const flash = t => { $('msg').textContent = t; setTimeout(() => ($('msg').textContent = ''), 2500); };
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+
+let folderOrder = [], dragged = null, draggedId = null;
+async function moveSnippet(id, folder) {
+  const s = snippets.find(s => s.id === id);
+  if (!s || s.folder === folder) return drawList();
+  s.folder = folder;
+  if (id === current) F.folder.value = folder; // si no, "Guardar" lo devolvería a la carpeta anterior
+  await saveSnippets();
+  drawList();
+}
+async function saveOrder(list) {
+  folderOrder = list;
+  await chrome.storage.local.set({ folderOrder });
+  drawList();
+}
+async function renameFolder(from, to) {
+  if (!to || to === from) return drawList();
+  if (snippets.some(s => s.folder === to) && !confirm(`Ya existe la carpeta "${to}". ¿Juntarlas?`)) return drawList();
+  for (const s of snippets) if (s.folder === from) s.folder = to;
+  if (F.folder.value === from) F.folder.value = to;
+  await saveSnippets();
+  await saveOrder([...new Set(Atajo.folderList(snippets, folderOrder.map(n => (n === from ? to : n))))]);
+}
+function editFolder(title, name) {
+  const input = el('input', '');
+  input.value = name;
+  input.setAttribute('aria-label', 'Nombre de la carpeta');
+  let done = false;
+  const finish = save => { if (done) return; done = true; if (save) renameFolder(name, input.value.trim()); else drawList(); };
+  input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+  input.onblur = () => finish(true);
+  title.draggable = false; // para poder seleccionar texto dentro del campo
+  title.replaceChildren(input);
+  input.select();
+}
+function folderHeader(name, group, folders) {
+  const title = el('h2', '');
+  title.draggable = true;
+  title.tabIndex = 0;
+  title.title = 'Arrastrá para ordenar (o Alt + ↑ ↓)';
+  title.append(el('span', '⠿ ' + (name || 'Sin carpeta')));
+  if (name) {
+    const edit = el('button', '✎');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', 'Renombrar ' + name);
+    edit.onclick = () => editFolder(title, name);
+    title.ondblclick = () => editFolder(title, name);
+    title.append(edit);
+  }
+  title.onkeydown = async e => {
+    const to = folders[folders.indexOf(name) + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] || 0)];
+    if (!e.altKey || to === undefined || to === name) return;
+    e.preventDefault();
+    await saveOrder(Atajo.moveFolder(folders, name, to, e.key === 'ArrowDown'));
+    [...document.querySelectorAll('#list h2')].find(h => h.parentNode.dataset.name === name)?.focus();
+  };
+  title.ondragstart = e => { dragged = name; e.dataTransfer.setData('text/plain', name); e.dataTransfer.effectAllowed = 'move'; };
+  title.ondragend = () => { dragged = null; drawList(); };
+  const below = e => e.clientY > group.getBoundingClientRect().top + group.offsetHeight / 2;
+  group.ondragover = e => {
+    if (draggedId === null && dragged === null) return;
+    e.preventDefault();
+    if (draggedId !== null) return group.classList.add('drop-into');
+    group.classList.toggle('drop-after', below(e));
+    group.classList.toggle('drop-before', !below(e));
+  };
+  group.ondragleave = e => { if (!group.contains(e.relatedTarget)) group.classList.remove('drop-before', 'drop-after', 'drop-into'); };
+  group.ondrop = e => {
+    if (draggedId === null && dragged === null) return;
+    e.preventDefault();
+    const id = draggedId, from = dragged;
+    draggedId = dragged = null;
+    $('list').classList.remove('moving');
+    if (id !== null) moveSnippet(id, name);
+    else saveOrder(Atajo.moveFolder(folders, from, name, below(e)));
+  };
+  return title;
+}
+
+function drawList() {
+  const t = $('search').value.toLowerCase();
+  const shown = snippets.filter(s => `${s.name} ${s.shortcut} ${s.folder} ${s.body}`.toLowerCase().includes(t))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const folders = Atajo.folderList(snippets, folderOrder);
+  const groups = [];
+  // "Sin carpeta" vacía queda oculta y aparece solo mientras arrastrás un snippet, para poder sacarlo.
+  for (const name of folders.includes('') ? folders : [...folders, '']) {
+    const inside = shown.filter(s => (s.folder || '') === name);
+    if (!inside.length && folders.includes(name)) continue;
+    const group = el('div', '');
+    group.className = 'folder';
+    group.dataset.name = name;
+    if (!folders.includes(name)) group.classList.add('spare');
+    group.append(folderHeader(name, group, folders));
+    for (const s of inside) {
+      const b = el('button', '');
+      b.type = 'button';
+      b.setAttribute('aria-current', s.id === current);
+      b.append(el('span', s.name), el('code', s.shortcut));
+      b.onclick = () => select(s.id);
+      b.draggable = true;
+      b.ondragstart = e => { draggedId = s.id; e.dataTransfer.setData('text/plain', s.name); e.dataTransfer.effectAllowed = 'move'; $('list').classList.add('moving'); };
+      b.ondragend = () => { draggedId = null; $('list').classList.remove('moving'); drawList(); };
+      group.append(b);
+    }
+    groups.push(group);
+  }
+  $('list').replaceChildren(...groups);
+}
+function select(id) {
+  if (dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+  current = id;
+  const s = snippets.find(s => s.id === id) || { name: '', shortcut: '', folder: '', body: '', rich: false };
+  for (const k of ['name', 'shortcut', 'folder', 'body']) F[k].value = s[k];
+  F.rich.checked = !!s.rich;
+  for (const k of Object.keys(testValues)) delete testValues[k]; // cada snippet arranca con sus valores por defecto
+  dirty = false;
+  setMode(mode);
+  drawList();
+  preview();
+}
+
+// El textarea es transparente; los colores se dibujan en un <pre> detrás.
+function paint() {
+  $('hl').innerHTML = highlight(F.body.value) + '\n ';
+  $('hl').scrollTop = F.body.scrollTop;
+}
+F.body.onscroll = () => ($('hl').scrollTop = F.body.scrollTop);
+
+let version = 0, testValues = {};
+document.head.append(Object.assign(document.createElement('style'), { textContent: formView.CSS }));
+const view = formView($('preview'), testValues, () => preview());
+const blocks = blockEditor({ palette: $('palette'), canvas: $('canvas'), snippets: () => snippets, onChange: code => { F.body.value = code; dirty = true; preview(); } });
+// El modo elegido se recuerda; los bloques son el predeterminado.
+let mode = 'blocks';
+try { mode = localStorage.getItem('mode') || mode; } catch {}
+function setMode(shown) {
+  if (shown === 'blocks') blocks.load(F.body.value);
+  $('blocks').hidden = shown !== 'blocks';
+  $('codebox').hidden = shown !== 'code';
+  $('m-blocks').setAttribute('aria-pressed', shown === 'blocks');
+  $('m-code').setAttribute('aria-pressed', shown === 'code');
+  if (shown === 'code') paint();
+}
+for (const m of ['blocks', 'code']) $('m-' + m).onclick = () => { mode = m; try { localStorage.setItem('mode', m); } catch {} setMode(m); };
+// Atajo sugerido a partir del nombre, para no tener que pensarlo.
+F.name.onchange = () => {
+  if (F.shortcut.value) return;
+  const slug = F.name.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/)?.[0];
+  if (!slug) return;
+  let next = '/' + slug.slice(0, 8), n = 2;
+  while (snippets.some(s => s.shortcut === next)) next = '/' + slug.slice(0, 8) + n++;
+  F.shortcut.value = next;
+};
+const notice = t => { $('warnings').textContent = t; };
+async function preview() {
+  const mine = ++version;
+  paint();
+  try {
+    const out = await Atajo.render(F.body.value, { values: testValues, snippets, clipboard: '[portapapeles]', tables: Atajo.parseTables(tables),
+      fetch: async () => { throw Error('La vista previa no hace peticiones web'); }, final: false, inline: true });
+    if (mine !== version) return;
+    view(out, { chips: true, rich: F.rich.checked ? t => Atajo.toHtml(t).replace(/<img [^>]*>/g, '[imagen]') : null });
+    notice(out.warnings.filter(w => !out.parts.some(p => p.type === 'error' && p.v === w)).map(w => '⚠ ' + w).join('\n'));
+  } catch (e) { if (mine === version) { view({ parts: [], fields: [] }); notice('⚠ ' + e.message); } }
+}
+
+form.oninput = () => { dirty = true; preview(); };
+form.onsubmit = async e => {
+  e.preventDefault();
+  const s = { id: current || crypto.randomUUID(), name: F.name.value.trim(), shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich: F.rich.checked };
+  if (s.shortcut && snippets.some(x => x.id !== s.id && x.shortcut === s.shortcut)) return flash('Ese atajo ya existe');
+  try { Atajo.parse(s.body); } catch (err) { return flash(err.message); }
+  snippets = [...snippets.filter(x => x.id !== s.id), s];
+  await saveSnippets();
+  current = s.id;
+  dirty = false;
+  drawList();
+  flash('Guardado');
+};
+$('importbtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('import').click(); } };
+$('new').onclick = () => { showTab('snippets'); select(null); };
+$('delete').onclick = async () => {
+  if (!current || !confirm('¿Eliminar este snippet?')) return;
+  snippets = snippets.filter(s => s.id !== current);
+  await saveSnippets();
+  dirty = false;
+  select(null);
+};
+$('search').oninput = drawList;
+$('suggest').onchange = () => chrome.storage.local.set({ suggest: $('suggest').checked });
+$('run').onclick = () => {
+  const body = F.body.value;
+  try { Atajo.parse(body); } catch (err) { return flash(err.message); }
+  atajoTry({ id: current || 'prueba', name: F.name.value || 'Prueba', shortcut: '', body, rich: F.rich.checked }, $('try'));
+};
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+
+function insert(code) {
+  if ($('codebox').hidden) F.body.value += code;
+  else { F.body.setRangeText(code, F.body.selectionStart, F.body.selectionEnd, 'end'); F.body.focus(); }
+  if (!$('blocks').hidden) blocks.load(F.body.value);
+  dirty = true;
+  preview();
+}
+function showTab(id) {
+  for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== id;
+  for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.tab === id);
+  scrollTo(0, 0);
+}
+$('tabs').onclick = e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
+
+let group, grid;
+for (const h of HELP) {
+  const chip = el('button', h.label);
+  chip.type = 'button';
+  chip.title = `${h.desc}\n${h.code}`;
+  chip.onclick = () => insert(h.code);
+  $('cmds').append(chip);
+  if (h.group !== group) {
+    grid = el('div', '');
+    grid.className = 'cards';
+    $('help').append(el('h2', (group = h.group)), grid);
+  }
+  const card = el('article', ''), use = el('button', 'Usar en el editor');
+  card.className = 'card';
+  use.onclick = () => { showTab('snippets'); insert(h.code); };
+  const code = el('pre', '');
+  code.innerHTML = highlight(h.code);
+  // el mismo comando en los dos modos: el bloque de la paleta y su código
+  const visual = el('p', '🧩 Visual: ');
+  visual.className = 'visual';
+  const found = blockEditor.PALETTE.flatMap(([, type, list]) => list.map(([label]) => ({ type, label }))).find(b => b.label.slice(b.label.indexOf(' ') + 1) === h.block);
+  const tag = el('span', found ? found.label : 'solo en modo Código');
+  if (found) tag.className = `tag b-${found.type}`;
+  visual.append(tag);
+  card.append(el('h3', h.block || h.label), el('p', h.desc), visual, el('small', '</> Código'), code, use);
+  grid.append(card);
+}
+
+const DECISION_EXAMPLE = {
+  envios: 'pais,monto,=costo,=plazo\nAR,>=50000,0,3 días\nAR,<50000,4500,3 días\nUY|CL,*,9000,7 días\n*,*,15000,15 días',
+  promos: 'pais,monto,=promo\n*,>=50000,Envío gratis\n*,>=100000,10% de descuento\nAR,*,3 cuotas sin interés',
+};
+$('example').onclick = async () => {
+  for (const [n, csv] of Object.entries(DECISION_EXAMPLE)) if (!(n in tables)) tables[n] = csv;
+  if (!snippets.some(s => s.shortcut === '/envio')) snippets.push({ id: crypto.randomUUID(), name: 'Envío (tabla de decisión)', shortcut: '/envio', folder: 'Ejemplos',
+    body: 'País: {formmenu: name=pais; AR; UY; CL; otro}\nMonto: {formtext: name=monto; default=60000}\n{run: r = decide("envios")}El envío cuesta ${=r.costo} y tarda {=r.plazo}.\n{repeat: for p in decide_all("promos")}• {=p.promo}\n{endrepeat}' });
+  await chrome.storage.local.set({ tables, snippets });
+  drawTables();
+  drawList();
+  showTab('snippets');
+  select(snippets.find(s => s.shortcut === '/envio').id);
+};
+
+const effects = () => ({ confetti: $('confetti').checked, anim: $('anim').checked });
+$('confetti').onchange = $('anim').onchange = () => chrome.storage.local.set({ fx: effects() });
+$('tryfx').onclick = () => celebrate({ ...effects(), text: 'Así se ve' });
+
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ snippets, tables, folderOrder }, null, 2)], { type: 'application/json' }));
+  a.download = 'arbsnip-backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('import').onchange = async e => {
+  try {
+    const file = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(file.snippets)) throw Error('El archivo no tiene snippets');
+    const incoming = file.snippets.filter(s => typeof s?.body === 'string').map(s => ({ id: crypto.randomUUID(), name: String(s.name || 'Sin nombre'), shortcut: String(s.shortcut || ''), folder: String(s.folder || ''), body: s.body, rich: !!s.rich }));
+    const net = [...new Set(incoming.flatMap(s => Atajo.networkUses(s.body)))];
+    if (incoming.some(s => /\{(click|key)\b/.test(s.body))) net.push('(además hacen clics o pulsan teclas en la página)');
+    if (net.length && !confirm(`Estos snippets pueden enviar datos a:\n${net.join('\n')}\n\nImportá solo si confiás en quien te los pasó. ¿Continuar?`)) return;
+    const taken = new Set(snippets.map(s => s.shortcut));
+    let skipped = 0;
+    for (const s of incoming) {
+      if (s.shortcut && taken.has(s.shortcut)) { s.shortcut = ''; skipped++; }
+      taken.add(s.shortcut);
+      snippets.push(s);
+    }
+    for (const [n, csv] of Object.entries(file.tables || {})) if (!(n in tables) && typeof csv === 'string') tables[n] = csv;
+    if (!folderOrder.length && Array.isArray(file.folderOrder)) folderOrder = file.folderOrder.map(String);
+    await chrome.storage.local.set({ snippets, tables, folderOrder });
+    drawList(); drawTables();
+    flash(`Importados ${incoming.length}` + (skipped ? `; ${skipped} sin atajo por estar repetido` : ''));
+  } catch (err) { alert('No se pudo importar: ' + err.message); }
+  e.target.value = '';
+};
+
+function drawTables(sel = '') {
+  $('tsel').replaceChildren(new Option('(nueva tabla)', ''), ...Object.keys(tables).map(n => new Option(n, n)));
+  $('tsel').value = sel;
+  $('tname').value = sel;
+  $('tcsv').value = tables[sel] || '';
+}
+$('tsel').onchange = () => drawTables($('tsel').value);
+$('tsave').onclick = async () => {
+  const n = $('tname').value.trim();
+  if (!n) return;
+  tables[n] = $('tcsv').value;
+  await chrome.storage.local.set({ tables });
+  drawTables(n); preview();
+};
+$('tdel').onclick = async () => {
+  const n = $('tsel').value;
+  if (!n || !confirm(`¿Eliminar la tabla ${n}?`)) return;
+  delete tables[n];
+  await chrome.storage.local.set({ tables });
+  drawTables();
+};
+$('aisave').onclick = async () => { await chrome.storage.local.set({ ai: { key: $('key').value.trim(), model: $('model').value.trim() } }); alert('Guardado'); };
+
+// Texto guardado desde una web: las llaves se escapan para que nunca se ejecute como comando.
+async function openDraft() {
+  const { draft } = await chrome.storage.session.get('draft');
+  history.replaceState(null, '', location.pathname);
+  if (!draft) return;
+  await chrome.storage.session.remove('draft');
+  select(null);
+  F.name.value = draft.trim().split('\n')[0].slice(0, 40);
+  F.body.value = draft.replace(/[{}]/g, '\\$&');
+  dirty = true;
+  setMode(mode);
+  preview();
+  F.shortcut.focus();
+  flash('Poné un atajo y guardá');
+}
+
+chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 'folderOrder']).then(async d => {
+  snippets = d.snippets || EXAMPLES.map(s => ({ ...s, id: crypto.randomUUID() }));
+  if (!d.snippets) await saveSnippets();
+  tables = d.tables || {};
+  folderOrder = d.folderOrder || [];
+  $('confetti').checked = d.fx?.confetti ?? true;
+  $('anim').checked = d.fx?.anim ?? true;
+  $('suggest').checked = d.suggest !== false;
+  $('key').value = d.ai?.key || '';
+  $('model').value = d.ai?.model || '';
+  const all = Object.values(d.stats || {});
+  const uses = all.reduce((n, s) => n + s.uses, 0), saved = all.reduce((n, s) => n + s.saved, 0);
+  $('stats').textContent = `${uses} usos · ${saved} caracteres ahorrados (~${Math.round(saved / 200)} min)`;
+  drawTables();
+  select(snippets[0]?.id || null);
+  if (location.hash === '#draft') await openDraft();
+});

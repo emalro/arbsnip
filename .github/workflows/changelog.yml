@@ -1,0 +1,17 @@
+name: changelog
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: El PR tiene que actualizar CHANGELOG.md
+        run: |
+          if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- CHANGELOG.md; then
+            echo "::error::Falta anotar el cambio en CHANGELOG.md"
+            exit 1
+          fi

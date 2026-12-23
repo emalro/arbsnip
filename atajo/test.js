@@ -1,0 +1,70 @@
+// node test.js
+const assert = require('assert');
+const A = require('./engine.js');
+const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env })).parts.filter(p => p.type === 'text').map(p => p.v).join('');
+(async () => {
+  assert.equal(A.evaluate('1 + 2 * 3 ^ 2', {}), 19);
+  assert.equal(A.evaluate('upper("a") & "b"', {}), 'Ab');
+  assert.throws(() => A.evaluate('constructor("x")', {}));
+  assert.equal(A.evaluate('x.constructor', { x: {} }), '');
+  assert.equal(await run('{=a*2} {formtext: name=a; default=4}'), '8 4');
+  assert.equal(await run('{formmenu: name=m; x; y}{if: m="y"}SI{else}NO{endif}', { values: { m: 'y' } }), 'ySI');
+  assert.equal(await run('{formtoggle: name=t}oculto{endformtoggle}ok'), 'ok');
+  assert.equal(await run('{repeat: for c in table("c")}{=c.n};{endrepeat}', { tables: { c: [{ n: 'a' }, { n: 'b' }] } }), 'a;b;');
+  assert.equal(await run('{import: /a}!', { snippets: [{ shortcut: '/a', body: 'hola' }] }), 'hola!');
+  await assert.rejects(run('{import: /a}', { snippets: [{ shortcut: '/a', body: '{import: /a}' }] }));
+  assert.equal(await run('function f() { return 1 } \\{cursor}'), 'function f() { return 1 } {cursor}');
+  assert.equal(await run('{urlload: https://x/{=1+1}; path=a.b}', { fetch: async r => (assert.equal(r.url, 'https://x/2'), '{"a":{"b":7}}') }), '7');
+  assert.equal(A.formatDate(A.shiftDate(new Date(2026, 0, 31), '+1M'), 'DD/MM/YYYY'), '28/02/2026');
+  assert.equal(A.toHtml('<img onerror=x> **a**'), '&lt;img onerror=x&gt; <b>a</b>');
+  assert.deepEqual(A.parseTables({ t: 'a,b\n"x,y",2' }), { t: [{ a: 'x,y', b: '2' }] });
+  assert.equal(A.toPlain('**a** [b](https://c.d)'), 'a b (https://c.d)');
+  const t = A.parseTables({ envios: 'pais,monto,=costo\nAR,>=50000,0\nAR,<50000,4500\nUY|CL,*,9000\n!=AR|BR,10..20,1', p: 'monto,=x\n>10,a\n>20,b' });
+  const ship = async (pais, monto) => A.render('{formtext: name=pais}|{formtext: name=monto}|{run: r = decide("envios")}{=r.costo}', { values: { pais, monto }, tables: t });
+  const cost = async (p, m) => (await ship(p, m)).parts.at(-1).v;
+  assert.equal(await cost('ar', '50000'), '0');
+  assert.equal(await cost('AR', '10'), '4500');
+  assert.equal(await cost('CL', ''), '9000');
+  assert.equal(await cost('PE', '15'), '1');
+  assert.equal((await ship('BR', '15')).warnings.length, 1);
+  assert.equal((await ship('AR', '')).warnings.length, 1);
+  assert.equal(await run('{repeat: for r in decide_all("p")}{=r.x}{endrepeat}{formtext: name=monto; default=30}', { tables: t }), 'ab30');
+  assert.equal(await run('{=count(decide_all("p"))}{run: monto = 1}', { tables: t }), '0');
+  const H = require('./highlight.js');
+  const plain = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  for (const src of ['a <b> & {=upper("x") & 2}', '{if: a > 1}{formtext: name=x; default={=1}}{endif} \\{no} {sin cerrar', ...require('./help.js').map(h => h.code)]) assert.equal(plain(H(src)), src);
+  assert.ok(H('{formtext}').includes('hl-form'));
+  const sn = ['b', 'a', '', 'c'].map(folder => ({ folder }));
+  assert.deepEqual(A.folderList(sn, ['c', 'b']), ['c', 'b', '', 'a']);
+  assert.deepEqual(A.moveFolder(['a', 'b', 'c'], 'a', 'c', true), ['b', 'c', 'a']);
+  assert.deepEqual(A.moveFolder(['a', 'b', 'c'], 'c', 'a', false), ['c', 'a', 'b']);
+  const ui = await A.render('{formtext: name=a; default=2}x{=a*3}{=upper(}{if: a > 1}{error: mucho}{endif}', { values: {}, inline: true });
+  assert.deepEqual(ui.parts.map(p => p.type), ['field', 'text', 'text', 'error', 'error']);
+  assert.equal(ui.parts[2].v, '6');
+  assert.equal(ui.warnings.length, 2);
+  const B = require('./blocks.js');
+  const samples = ['Hola {formtext: name=a; default={time: DD}}, \\{x\\}{if: a = "x"}1{elseif: a>2}2{else}3{endif}{formtoggle: name=t}o{endformtoggle}{repeat: 2}{note}n{endnote}{endrepeat}{formtoggle: name=u}', ...require('./help.js').map(h => h.code)];
+  for (const src of samples) assert.equal(B.serialize(B.parse(src)), src); // abrir en bloques no cambia nada
+  assert.deepEqual(B.readArgs(B.writeArgs('formtext', { pos: [], set: { name: 'n', default: 'a; "b" {c}' } })).set, { name: 'n', default: 'a; "b" {c}' });
+  assert.equal(await run(B.writeArgs('formtext', { pos: [], set: { name: 'n', default: 'a; "b" {c} {=1+1}' } })), 'a; "b" {c} 2');
+  assert.equal(B.condition.write(B.condition.read('contains(a, "x\\"y")')), 'contains(a, "x\\"y")');
+  assert.deepEqual(B.calc.read('round(`mi precio` * 1.21, 2)'), { a: 'mi precio', op: '*', b: '1.21', round: true });
+  assert.equal(B.calc.read('a + b + c'), null);
+  const tree = B.parse('{formtext: name=a}{=a * 2}{if: a = "a"}{=upper(a)}{endif}{=x.a}');
+  B.rename(tree, 'a', 'mi dato');
+  assert.equal(B.serialize(tree), '{formtext: name=a}{=`mi dato` * 2}{if: `mi dato` = "a"}{=upper(`mi dato`)}{endif}{=x.a}');
+  // cada ejemplo de la guía tiene que ejecutarse
+  for (const h of require('./help.js')) await run(h.code, { tables: t, snippets: [{ shortcut: '/hola', body: 'hola' }], fetch: async () => '{"valor":1}' });
+  console.log('OK');
+})();
+
+// hoy() en fórmulas y en campos de fecha
+(async () => {
+  const assert = require('assert'), e = require('./engine.js');
+  const at = n => e.formatDate(e.shiftDate(new Date(), n + 'D'), 'DD/MM/YYYY');
+  const out = async code => (await e.render(code, {})).parts.map(p => p.v).join('');
+  assert.equal(await out('{=hoy()}|{=hoy(-1)}|{=today(7)}'), `${at(0)}|${at(-1)}|${at(7)}`);
+  for (const [def, n] of [['hoy()', 0], ['Hoy(7)', 7], ['{=hoy(2)}', 2]]) assert.equal(await out(`{formdate: DD/MM/YYYY; name=f; default=${def}}`), at(n));
+  assert.equal(await out('{formdate: DD/MM/YYYY; name=f; default=05/03/2026}'), '05/03/2026');
+  console.log('hoy OK');
+})().catch(err => { console.error(err); process.exit(1); });

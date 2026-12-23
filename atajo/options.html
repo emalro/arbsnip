@@ -1,0 +1,61 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Arbsnip</title><link rel="stylesheet" href="ui.css">
+<header><img src="icon48.png" alt="" width="32" height="32"><h1>Arbsnip</h1>
+<nav id="tabs"><button data-tab="snippets" aria-current="page">Snippets</button><button data-tab="guide">Guía</button><button data-tab="data">Datos</button><button data-tab="settings">Ajustes</button></nav>
+<span id="stats"></span></header>
+
+<main id="snippets" class="tab grid">
+<aside class="card"><input id="search" placeholder="🔍 Buscar" aria-label="Buscar"><div id="list"></div></aside>
+<form id="editor" class="card">
+<div class="bar"><button type="button" id="new">+ Nuevo</button><button class="primary">Guardar</button><button type="button" id="run">▶ Probar</button><button type="button" id="delete" class="danger">Eliminar</button><span id="msg" role="status"></span>
+<span class="modes" role="group" aria-label="Modo de edición"><button type="button" id="m-blocks">🧩 Visual</button><button type="button" id="m-code">&lt;/&gt; Código</button></span></div>
+<div class="row"><label>¿Cómo se llama?<input name="name" required placeholder="Saludo a clientes"></label><label>Escribís esto…<input name="shortcut" placeholder="/hola"></label><label>Carpeta<input name="folder" placeholder="opcional"></label></div>
+<div id="blocks"><div id="palette" aria-label="Bloques disponibles"></div><div class="sheet"><div id="canvas" role="textbox" aria-multiline="true" aria-label="Tu snippet" data-hint="Escribí tu mensaje acá. Sumá preguntas o acciones con los botones de la izquierda (clic o arrastrar)."></div></div></div>
+<div id="codebox"><div id="cmds"></div><label>Código<div class="code"><pre id="hl" aria-hidden="true"></pre><textarea name="body" rows="18" spellcheck="false"></textarea></div></label></div>
+<label class="check"><input type="checkbox" name="rich"> Permitir formato: **negrita**, _cursiva_, [enlace](https://…)</label>
+</form>
+<div class="side"><div class="card"><h2>Así va a quedar</h2><p><small>Completá los campos para verlo en vivo.</small></p><div id="preview"></div><div id="warnings" role="alert"></div></div>
+<div class="card"><h2>Campo de prueba</h2><p><small>Tocá ▶ Probar, o escribí un atajo guardado. Se ejecuta de verdad (incluidos los envíos web y la IA), salvo los clics.</small></p>
+<div id="try" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Campo de prueba"></div>
+<input id="try2" aria-label="Segundo campo" placeholder="Segundo campo (para probar la tecla Tab)"></div></div>
+</main>
+
+<main id="guide" class="tab" hidden>
+<div class="card intro"><h2>Cómo funciona</h2><ol><li>Tocá <b>+ Nuevo</b> y ponele un nombre. El atajo se sugiere solo (por ejemplo <code>/hola</code>).</li><li>Escribí tu mensaje como en cualquier cuadro de texto.</li><li>Sumá funciones desde la paleta de colores: un clic las pone donde está el cursor, o arrastralas.</li><li>Tocá <b>Guardar</b>. Después escribí el atajo en cualquier campo de texto.</li><li>Si tiene preguntas, completalas y apretá <kbd>Enter</kbd> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd> en respuestas largas).</li></ol>
+<p><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> abre el buscador. No funciona en Google Docs ni en páginas internas del navegador.</p></div>
+<div class="card intro"><h2>🧩 Modo Visual</h2><p>Cada función es una etiqueta dentro del texto, como <span class="tag b-form">✏️ cliente</span>.</p>
+<ul><li><b>Tocala</b> para cambiar sus opciones o quitarla.</li><li><b>Arrastrala</b> para moverla.</li><li>Las que abren y cierran (<span class="tag b-logic">🔀 Si</span> … <span class="tag b-logic">fin si</span>) envuelven lo que quede en el medio. Si seleccionás texto antes de agregarla, queda adentro.</li><li>A la derecha, <b>Así va a quedar</b> muestra el resultado, y <b>▶ Probar</b> lo ejecuta en el campo de prueba.</li></ul></div>
+<div class="card intro"><h2>&lt;/&gt; Modo Código</h2><p>Es el mismo snippet escrito como texto: cada etiqueta es un comando entre llaves, como <code>{formtext: name=cliente}</code>. Podés pasar de un modo al otro cuando quieras. Sirve para fórmulas avanzadas y para las funciones que no están en la paleta.</p>
+<p>Para escribir una llave literal usá <code>\{</code> (en Visual se hace solo).</p>
+<p>Funciones para fórmulas: upper, lower, proper, trim, len, substring, replace, split, join, contains, startswith, endswith, round, floor, ceil, abs, min, max, sum, count, number, seq, random, if, hoy (por ejemplo <code>{=hoy()}</code> o <code>{=hoy(-1)}</code>).</p></div>
+<div class="card intro"><h2>Tablas de decisión</h2>
+<p><small>Se configuran en modo Código.</small></p>
+<p>En <b>Datos</b>, cada fila es una regla. Las columnas que empiezan con <code>=</code> son resultados; las demás son condiciones y se comparan con el campo del snippet que tenga el mismo nombre.</p>
+<pre class="mono">pais,monto,=costo,=plazo
+AR,&gt;=50000,0,3 días
+AR,&lt;50000,4500,3 días
+UY|CL,*,9000,7 días
+*,*,15000,15 días</pre>
+<table><tr><th>Celda</th><th>Se cumple si el valor</th></tr>
+<tr><td><code>AR</code></td><td>es igual (sin distinguir mayúsculas)</td></tr><tr><td><code>UY|CL</code></td><td>es alguno de esos</td></tr>
+<tr><td><code>&gt;=10</code> <code>&lt;10</code></td><td>cumple la comparación</td></tr><tr><td><code>10..20</code></td><td>está en el rango, extremos incluidos</td></tr>
+<tr><td><code>!=AR</code></td><td>es distinto</td></tr><tr><td><code>*</code> o vacío</td><td>es cualquiera</td></tr></table>
+<p><code>decide_all("tabla")</code> devuelve <b>todas</b> las filas que cumplen, en orden. <code>decide("tabla")</code> devuelve solo la primera, así que poné las reglas más específicas arriba. Escribí los números sin separador de miles.</p>
+<button id="example" class="primary">Cargar ejemplo</button></div>
+<div id="help"></div></main>
+
+<main id="data" class="tab" hidden><div class="card narrow"><h2>Tablas de datos</h2>
+<p>Pegá un CSV; la primera fila son los nombres de las columnas. Después usalo con <code>{=lookup("clientes", "id", "1", "nombre")}</code> o <code>{repeat: for c in table("clientes")}{=c.nombre} {endrepeat}</code>.</p>
+<label>Tabla<select id="tsel"></select></label><label>Nombre<input id="tname" placeholder="clientes"></label><label>CSV<textarea id="tcsv" rows="8" placeholder="id,nombre&#10;1,Ana"></textarea></label>
+<button id="tsave" class="primary">Guardar tabla</button> <button id="tdel" class="danger">Eliminar tabla</button></div></main>
+
+<main id="settings" class="tab" hidden>
+<div class="card narrow"><h2>Efectos al insertar</h2>
+<label class="check"><input type="checkbox" id="confetti"> Confeti</label><label class="check"><input type="checkbox" id="anim"> Aviso animado</label>
+<button id="tryfx">Probar animación</button><p><small>Si tu sistema tiene activado “reducir movimiento”, no se muestran.</small></p></div>
+<div class="card narrow"><h2>Copia de seguridad</h2><p>Guardá tus snippets, carpetas y tablas en un archivo, o traelos de uno.</p>
+<div class="actions"><button type="button" id="export">⬇ Exportar</button><label class="btn" tabindex="0" role="button" id="importbtn">⬆ Importar<input id="import" type="file" accept=".json" hidden></label></div></div>
+<div class="card narrow"><h2>Sugerencias</h2><label class="check"><input type="checkbox" id="suggest"> Mostrar atajos sugeridos al escribir /</label></div>
+<div class="card narrow"><h2>IA</h2><p>Para <code>{ai: instrucción}</code>. Usa tu propia clave de API de Anthropic (se cobra por uso). Se guarda sin cifrar en este navegador.</p>
+<label>Clave<input id="key" type="password" autocomplete="off"></label><label>Modelo<input id="model" placeholder="claude-haiku-5-5"></label><button id="aisave" class="primary">Guardar</button></div></main>
+<script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="options.js"></script>
+</html>

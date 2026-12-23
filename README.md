@@ -1,0 +1,58 @@
+# Arbsnip
+
+Expansor de texto para Chrome, Edge, Brave y otros navegadores Chromium. Sin cuenta y sin límites.
+
+## Instalar
+1. Descargá o cloná este repo.
+2. Abrí `chrome://extensions` y activá **Modo de desarrollador**.
+3. **Cargar descomprimida** y elegí la carpeta `atajo` (se llama así para que una instalación existente no pierda sus datos).
+4. Recargá las pestañas que ya estaban abiertas. Probá `/hola` en cualquier campo de texto.
+
+`Alt+Shift+S` abre el buscador de snippets.
+
+## Comandos
+| Comando | Ejemplo |
+|---|---|
+| Formularios | `{formtext: name=x; default=Ana}` `{formparagraph}` `{formmenu: A; B; C; multiple=yes}` `{formdate: DD/MM/YYYY}` |
+| Bloque opcional | `{formtoggle: name=extra}...{endformtoggle}` |
+| Fórmulas | `{=round(precio * 1.21, 2)}` `{run: t = a + b}` `` {=`nombre con espacios`} `` |
+| Lógica | `{if: x > 3}...{elseif: x = 1}...{else}...{endif}` |
+| Repetición | `{repeat: 3}...{endrepeat}` `{repeat: for x in [1,2]}{=x}{endrepeat}` |
+| Fecha y hora | `{time: DD/MM/YYYY HH:mm; shift=+1W -2D}` (texto literal entre corchetes: `D [de] MMMM`) |
+| Contexto | `{clipboard}` `{cursor}` `{site: title}` `{site: text; selector=h1}` `{import: /atajo}` |
+| Web | `{urlload: https://...; path=a.b; name=var}` `{urlsend: https://...; body=...}` |
+| IA | `{ai: instrucción}` (requiere tu clave de API, en Ajustes) |
+| Automatización | `{key: tab}` `{key: enter}` `{click: selector=#id}` `{wait: 2s}` |
+| Tablas | `{=lookup("tabla", "col", valor, "otra")}` `{repeat: for f in table("tabla")}` |
+
+## Tablas de decisión
+En Datos, cada fila es una regla; las columnas `=x` son resultados y las demás condiciones. `decide_all("tabla")` devuelve todas las filas que cumplen y `decide("tabla")` la primera. Celdas: `AR`, `UY|CL`, `!=AR`, `>=10`, `10..20`, `*`. La pestaña Guía tiene un ejemplo para cargar.
+
+Funciones: upper, lower, proper, trim, len, substring, replace, split, join, contains, startswith, endswith, round, floor, ceil, abs, min, max, sum, count, number, seq, random, if.
+
+Para una llave literal: `\{`.
+
+## Límites
+- No funciona en Google Docs, en páginas `chrome://` ni en la Chrome Web Store.
+- Sin sincronización en la nube ni equipos: se comparte con Exportar/Importar.
+- Algunos sitios ignoran las teclas simuladas. Tab y Enter están emulados.
+- La sintaxis se parece a la de Text Blaze pero no es 100% compatible, y no importa sus archivos.
+
+Los efectos al insertar se apagan en Ajustes. La pestaña **Guía** explica cada función.
+
+Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botón de recargar en `chrome://extensions` y recargá las pestañas. No elimines la extensión, porque se borran tus snippets.
+
+- **Guardar selección:** seleccioná texto en una web, clic derecho, **Guardar en Arbsnip**.
+- **Sugerencias:** al escribir `/` aparece la lista; `Tab` inserta, las flechas eligen y `Esc` la cierra. Se apaga en Ajustes.
+- **Probar:** el botón del editor inserta el snippet en el campo de prueba sin guardarlo.
+
+- **Carpetas:** ✎ o doble clic para renombrar; arrastralas (o `Alt`+`↑`/`↓`) para ordenarlas. Arrastrá un snippet a otra carpeta para moverlo.
+
+- **Vista interactiva:** los campos se completan dentro del texto, en el editor y en el formulario; las fórmulas se recalculan al escribir. `{error: mensaje}` bloquea la inserción.
+
+## Editor visual
+Escribí el mensaje y sumá funciones con los botones de la izquierda (clic o arrastrar): aparecen como etiquetas dentro del texto. Tocá una para cambiar sus opciones. **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
+
+Pruebas: `node atajo/test.js`
+
+Cada PR tiene que anotar su cambio en [CHANGELOG.md](CHANGELOG.md).
