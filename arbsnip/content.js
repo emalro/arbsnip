@@ -1,6 +1,6 @@
 (() => {
   let data = { snippets: [], tables: {} };
-  let lastKey = 0, busy = false, last = null, closeForm = null, menu = null, suggest = true;
+  let lastKey = 0, typed = '', busy = false, last = null, closeForm = null, menu = null, suggest = true;
   // Se registra al inicio de la página (document_start) para ganarle a las webs que se quedan con Escape.
   addEventListener('keydown', e => {
     if (menu && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -29,16 +29,26 @@
   const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && typeof el.selectionStart === 'number' && el.type !== 'password'));
   // En las páginas de la propia extensión solo funciona en el campo de prueba, no en el editor.
   const ownPage = location.protocol === 'chrome-extension:';
-  const isEditable = el => (isText(el) || el?.isContentEditable) && (!ownPage || el.id === 'try');
+  // Los campos de email no informan el cursor: se usan las teclas recordadas.
+  const isEditable = el => (isText(el) || el?.isContentEditable || (el?.tagName === 'INPUT' && el.type === 'email')) && (!ownPage || el.id === 'try');
   const target = e => e.composedPath()[0];
 
   // Solo teclas reales disparan snippets: así una página no puede forzar una expansión (y leer tu portapapeles).
-  addEventListener('keydown', e => { if (e.isTrusted) lastKey = Date.now(); }, true);
-  addEventListener('focusin', e => { if (isEditable(target(e))) { last = { el: target(e) }; chrome.runtime.sendMessage({ type: 'focus' }); } }, true);
+  addEventListener('keydown', e => {
+    if (!e.isTrusted) return;
+    lastKey = Date.now();
+    // Lo último que escribiste, para editores que no dejan leerlo (email, Google Docs). Flechas, Enter, etc. lo vacían.
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) typed = (typed + e.key).slice(-60);
+    else if (e.key === 'Backspace') typed = typed.slice(0, -1);
+    else if (!['Shift', 'CapsLock', 'AltGraph', 'Dead'].includes(e.key)) typed = '';
+  }, true);
+  addEventListener('mousedown', e => { if (e.isTrusted) typed = ''; }, true);
+  addEventListener('focusin', e => { typed = ''; if (isEditable(target(e))) { last = { el: target(e) }; chrome.runtime.sendMessage({ type: 'focus' }); } }, true);
   addEventListener('focusout', e => { if (last?.el === target(e)) last = snapshot(target(e)); }, true);
 
   function snapshot(el) {
     if (isText(el)) return { el, start: el.selectionStart, end: el.selectionEnd };
+    if (!el.isContentEditable) return { el };
     const sel = el.getRootNode().getSelection?.() || getSelection();
     return { el, range: sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
   }
@@ -52,16 +62,19 @@
     const el = target(e);
     hideMenu();
     if (!e.isTrusted || busy || !isEditable(el) || Date.now() - lastKey > 500) return;
-    let before, node, offset;
+    let before = '', node, offset;
     if (isText(el)) before = el.value.slice(0, el.selectionStart);
-    else {
+    else if (el.isContentEditable) {
       const sel = el.getRootNode().getSelection?.() || getSelection();
       node = sel.anchorNode; offset = sel.anchorOffset;
-      if (node?.nodeType !== 3) return;
-      before = node.data.slice(0, offset);
+      if (node?.nodeType === 3) before = node.data.slice(0, offset);
     }
+    // Si el campo guarda menos de lo que escribiste, no lo muestra: se usan las teclas.
+    const blind = before.length < typed.length;
+    if (blind) before = typed;
     const spotFor = length => {
       if (isText(el)) return { el, start: el.selectionStart - length, end: el.selectionStart, typed: true };
+      if (blind) return { el, back: length, typed: true };
       const range = document.createRange();
       range.setStart(node, offset - length);
       range.setEnd(node, offset);
@@ -79,8 +92,9 @@
   function caretRect(el) {
     const box = el.getBoundingClientRect();
     if (!isText(el)) {
-      const r = (el.getRootNode().getSelection?.() || getSelection()).getRangeAt(0).getBoundingClientRect();
-      return r.height ? r : box;
+      const sel = el.getRootNode().getSelection?.() || getSelection();
+      const r = sel.rangeCount && sel.getRangeAt(0).getBoundingClientRect();
+      return r?.height ? r : box;
     }
     const css = getComputedStyle(el), copy = document.createElement('div'), caret = document.createElement('span');
     for (const p of ['font', 'padding', 'border', 'width', 'boxSizing', 'letterSpacing', 'lineHeight', 'textTransform', 'textIndent', 'overflowWrap']) copy.style[p] = css[p];
@@ -182,6 +196,7 @@
 
   async function expand(snip, spot) {
     busy = true;
+    typed = '';
     try {
       // Se expanden también los {import} para saber si hace falta el portapapeles.
       const bodies = [snip.body, ...data.snippets.filter(s => snip.body.includes('{import')).map(s => s.body)];
@@ -196,14 +211,14 @@
       if (out.fields.length && !(await askForm(snip, env))) {
         restore(spot);
         // Al cancelar, el cursor queda después del atajo: si queda seleccionado, lo próximo que escribís lo borra.
-        if (spot.typed) { if (isText(spot.el)) spot.el.setSelectionRange(spot.end, spot.end); else getSelection().collapseToEnd(); }
+        if (spot.typed && !spot.back) { if (isText(spot.el)) spot.el.setSelectionRange(spot.end, spot.end); else getSelection().collapseToEnd(); }
         return;
       }
       env.final = true;
       out = await Atajo.render(snip.body, env);
       if (out.warnings.length) throw Error(out.warnings.join('\n'));
       restore(spot);
-      await play(out.parts, snip.rich);
+      await play(out.parts, snip.rich, spot.back);
       const { fx = {} } = await chrome.storage.local.get('fx');
       celebrate({ ...fx, ...origin(), text: snip.name });
       const chars = out.parts.reduce((n, p) => n + (p.type === 'text' ? p.v.length : 0), 0);
@@ -229,7 +244,10 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const active = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
 
-  async function play(parts, rich) {
+  async function play(parts, rich, back = 0) {
+    // El atajo, si no se pudo seleccionar. Retroceso simulado: los editores que vacían el campo lo atienden ellos.
+    if (back) await sleep(0); // que el editor termine de registrar la última tecla
+    for (let i = 0; i < back; i++) pressKey('backspace');
     // Borra el atajo aunque el snippet no produzca texto.
     if (!parts.some(p => p.type === 'text' && p.v) && !collapsed()) document.execCommand('delete');
     let buffer = '', cursorAt = null;

@@ -3,6 +3,7 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Funciona en campos de email y en editores que no muestran lo que escribís: Arbsnip recuerda las teclas para detectar el atajo y lo borra con Retroceso.
 - Funciona en editores dentro de marcos en blanco (iframes `about:blank`), que usan muchos editores de texto enriquecido.
 - La carpeta de la extensión pasa de `atajo` a `arbsnip`, y el README usa el nombre nuevo. Si tenías la versión anterior instalada, exportá tus snippets antes de cargar la carpeta nueva.
 
