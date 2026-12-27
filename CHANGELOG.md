@@ -3,6 +3,7 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Cada release de GitHub lleva adjunto `arbsnip-<versión>.zip`, armado solo al publicarlo.
 
 ## 2.3.0 (2026-12-27)
 - Sugerencias también para atajos que empiezan con letra (`osee`): desde 2 letras, sin distinguir mayúsculas, y solo si algún atajo empieza así.

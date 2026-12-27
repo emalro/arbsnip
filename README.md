@@ -3,7 +3,7 @@
 Expansor de texto para Chrome, Edge, Brave, otros navegadores Chromium y Firefox. Sin cuenta y sin límites.
 
 ## Instalar
-1. Descargá o cloná este repo.
+1. Bajá `arbsnip-<versión>.zip` del último [release](../../releases/latest) y descomprimilo (o cloná este repo).
 2. Abrí `chrome://extensions` y activá **Modo de desarrollador**.
 3. **Cargar descomprimida** y elegí la carpeta `arbsnip`.
 4. Recargá las pestañas que ya estaban abiertas. Probá `/hola` en cualquier campo de texto.
