@@ -3,6 +3,8 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+
+## 2.3.0 (2026-12-27)
 - Sugerencias también para atajos que empiezan con letra (`osee`): desde 2 letras, sin distinguir mayúsculas, y solo si algún atajo empieza así.
 - Carpetas por sitio (🌐 en la carpeta): en esos sitios sus snippets aparecen primero en el buscador y en las sugerencias.
 - Historial: el buscador de la barra muestra los últimos insertados con sus datos y los reinserta con un clic. Se apaga y se borra en Ajustes.
