@@ -4,7 +4,7 @@
   const KINDS = {
     form: 'formtext formparagraph formmenu formtoggle endformtoggle formdate',
     logic: '= if elseif else endif repeat endrepeat run error',
-    data: 'time clipboard cursor import site note endnote',
+    data: 'time clipboard cursor import site note endnote counter',
     web: 'urlload urlsend ai',
     auto: 'key click wait',
   };

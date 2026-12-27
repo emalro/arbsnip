@@ -71,11 +71,14 @@ UY|CL,*,9000,7 días
 <div class="card narrow"><h2>Efectos al insertar</h2>
 <label class="check"><input type="checkbox" id="confetti"> Confeti</label><label class="check"><input type="checkbox" id="anim"> Aviso animado</label><label class="check"><input type="checkbox" id="sound"> Sonido suave (como mucho uno cada 2 segundos)</label>
 <button id="tryfx">Probar efectos</button><p><small>Si tu sistema tiene activado “reducir movimiento”, no se muestran el confeti ni el aviso.</small></p></div>
+<div class="card narrow"><h2>Historial</h2><label class="check"><input type="checkbox" id="keephistory"> Guardar los últimos 30 snippets insertados, con lo que completaste en el formulario</label>
+<p><small>Aparecen en el buscador de la barra (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) para volver a insertarlos con los mismos datos. Se guarda solo en este navegador.</small></p><button type="button" id="clearhistory">Borrar historial</button></div>
+<div class="card narrow"><h2>Contadores</h2><p><small>Los números de <code>{counter: nombre}</code>. Suben cada vez que insertás el snippet (no al probarlo).</small></p><ul id="counters" class="plain"></ul></div>
 <div class="card narrow"><h2>Copia de seguridad</h2><p>Guardá tus snippets, carpetas y tablas en un archivo, o traelos de uno.</p>
 <label class="check"><input type="checkbox" id="autobackup"> Guardar una copia automática cada día en Descargas › Arbsnip (solo si hubo cambios)</label>
 <div class="actions"><button type="button" id="export">⬇ Exportar</button><label class="btn" tabindex="0" role="button" id="importbtn">⬆ Importar<input id="import" type="file" accept=".json" hidden></label></div></div>
 <div class="card narrow"><h2>Sugerencias</h2><label class="check"><input type="checkbox" id="suggest"> Mostrar atajos sugeridos al empezar a escribir uno</label>
-<p><small>Funciona con atajos que empiezan con un símbolo, como <code>/firma</code> o <code>;firma</code>. Los atajos pueden ser cualquier texto (<code>xfirma</code> también), pero los que empiezan con letra no se sugieren.</small></p></div>
+<p><small>Con atajos que empiezan con un símbolo (<code>/firma</code>, <code>;firma</code>) aparecen desde el primer carácter. Con los que empiezan con letra (<code>osee</code>), desde el segundo y solo si algún atajo empieza así, para que no se abra con cualquier palabra.</small></p></div>
 <div class="card narrow"><h2>Sitios en pausa</h2><p>Arbsnip no expande atajos en estos sitios (uno por línea). También podés pausar el sitio actual desde el botón de Arbsnip en la barra.</p>
 <textarea id="blocked" rows="4" placeholder="chat.example.com" aria-label="Sitios en pausa"></textarea></div>
 <div class="card narrow"><h2>Tema</h2><label>Apariencia<select id="theme"><option value="auto">Como el sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>

@@ -1,16 +1,21 @@
 const q = document.getElementById('q'), list = document.getElementById('list'), notice = document.getElementById('notice');
 document.getElementById('edit').onclick = () => chrome.runtime.openOptionsPage();
-chrome.storage.local.get(['snippets', 'folderOrder', 'tables']).then(({ snippets = [], folderOrder, tables = {} }) => {
+chrome.storage.local.get(['snippets', 'folderOrder', 'tables', 'folderSites', 'history', 'counters']).then(async ({ snippets = [], folderOrder, tables = {}, folderSites = {}, history = [], counters = {} }) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let host = '';
+  try { host = new URL(tab.url).hostname; } catch {}
+  // Primero las carpetas de este sitio, después el resto en su orden.
+  const here = new Set(Object.entries(folderSites).filter(([, sites]) => Atajo.siteMatches(host, sites)).map(([f]) => f));
   const folders = Atajo.folderList(snippets, folderOrder);
-  snippets.sort((a, b) => folders.indexOf(a.folder || '') - folders.indexOf(b.folder || '') || a.name.localeCompare(b.name));
-  async function insert(s) {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const rank = s => (here.has(s.folder || '') ? -1 : folders.indexOf(s.folder || ''));
+  snippets.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  async function insert(s, values = {}) {
     const frameId = (await chrome.storage.session.get('frame' + tab.id))['frame' + tab.id] || 0;
-    if (await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id }, { frameId }).catch(() => false)) return window.close();
+    if (await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id, values }, { frameId }).catch(() => false)) return window.close();
     // Sin campo donde insertar (o una página donde el navegador bloquea extensiones): se copia.
     try {
       const call = msg => chrome.runtime.sendMessage(msg).then(r => { if (r.error) throw Error(r.error); return r.data; });
-      const out = await Atajo.render(s.body, { values: {}, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true, html: s.rich === 'html',
+      const out = await Atajo.render(s.body, { values: { ...values }, counters, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true, html: s.rich === 'html',
         site: () => '', fetch: req => call({ type: 'fetch', req }), ai: prompt => call({ type: 'ai', prompt }) });
       if (out.warnings.length) throw Error(out.warnings.join('\n'));
       const text = out.parts.filter(p => p.type === 'text').map(p => p.v).join('');
@@ -20,15 +25,34 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables']).then(({ snippets
       notice.textContent = '⚠ ' + e.message;
     }
   }
+  // Recientes: los últimos distintos (mismo snippet y mismos datos cuentan una vez).
+  const byId = new Map(snippets.map(s => [s.id, s]));
+  const recent = [...new Map(history.filter(h => byId.has(h.id)).map(h => [h.id + JSON.stringify(h.values), h])).values()].slice(0, 5);
+  const heading = text => Object.assign(document.createElement('li'), { className: 'group', textContent: text });
+  function row(s, note, onclick) {
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), c = document.createElement('code');
+    n.textContent = s.name;
+    if (note) n.append(Object.assign(document.createElement('small'), { textContent: note }));
+    c.textContent = s.shortcut;
+    b.append(n, c);
+    b.onclick = onclick;
+    li.append(b);
+    return li;
+  }
   let shown = [];
   function draw() {
     const t = q.value.toLowerCase();
     shown = snippets.filter(s => `${s.name} ${s.shortcut} ${s.folder} ${s.body}`.toLowerCase().includes(t));
-    list.replaceChildren(...shown.map(s => {
-      const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), c = document.createElement('code');
-      n.textContent = s.name; c.textContent = s.shortcut; b.append(n, c); b.onclick = () => insert(s); li.append(b);
-      return li;
-    }));
+    const items = [];
+    if (!t && recent.length) {
+      items.push(heading('Recientes'));
+      for (const h of recent) items.push(row(byId.get(h.id), Object.values(h.values).filter(v => v !== '' && v !== false).join(' · ').slice(0, 60), () => insert(byId.get(h.id), h.values)));
+    }
+    const local = shown.filter(s => here.has(s.folder || ''));
+    if (local.length) items.push(heading('En este sitio'), ...local.map(s => row(s, '', () => insert(s))));
+    const rest = shown.filter(s => !here.has(s.folder || ''));
+    if (rest.length) items.push(...(local.length || (!t && recent.length) ? [heading('Todos')] : []), ...rest.map(s => row(s, '', () => insert(s))));
+    list.replaceChildren(...items);
     if (!shown.length) list.append(Object.assign(document.createElement('li'), { textContent: 'No hay snippets que coincidan.' }));
   }
   q.oninput = draw;
