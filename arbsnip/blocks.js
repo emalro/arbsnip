@@ -124,6 +124,10 @@
     '=': ['🧮', 'Calcular', 'data'], run: ['⚙️', 'Variable', 'data'], time: ['🕒', 'Fecha de hoy', 'data'], clipboard: ['📋', 'Portapapeles', 'data'], cursor: ['📍', 'Cursor', 'data'], site: ['🌐', 'Datos de la página', 'data'], import: ['🧩', 'Otro snippet', 'data'], note: ['🗒️', 'Nota', 'text'], endnote: ['', 'fin nota', 'text'],
     key: ['⌨️', 'Apretar tecla', 'auto'], click: ['🖱️', 'Hacer clic', 'auto'], wait: ['⏱️', 'Esperar', 'auto'], ai: ['✨', 'Pedir a la IA', 'web'], urlload: ['🌍', 'Traer de web', 'web'], urlsend: ['📤', 'Enviar a web', 'web'],
   };
+  // Menú de "Fecha de hoy": cada formato con un ejemplo de hoy.
+  const DATE_MENU = [['dddd D [de] MMMM [de] YYYY', 'Fecha larga'], ['DD/MM/YYYY', 'Fecha corta'], ['YYYY-MM-DD', 'Fecha ISO'], ['D [de] MMMM', 'Día y mes'], null,
+    ['YYYY', 'Año'], ['YY', 'Año corto'], null, ['MMMM', 'Mes'], ['dddd', 'Día de la semana'], null, ['MM', 'Mes (01-12)'], ['DD', 'Día (01-31)'], null,
+    ['M', 'Mes (1-12)'], ['D', 'Día (1-31)'], null, ['HH:mm', 'Hora (24 h)'], ['h:mm A', 'Hora (12 h)']];
   const FORMATS = [['DD/MM/YYYY', '31/12/2026'], ['D [de] MMMM', '31 de diciembre'], ['dddd D [de] MMMM', 'jueves 31 de diciembre'], ['YYYY-MM-DD', '2026-12-31'], ['HH:mm', 'hora (23:59)']];
   const OPS = [['=', 'es'], ['!=', 'no es'], ['contains', 'contiene'], ['>', 'es mayor que'], ['<', 'es menor que'], ['>=', 'es al menos'], ['<=', 'es como mucho']];
 
@@ -148,18 +152,24 @@
 
   function editor({ palette, canvas, onChange, snippets }) {
     let caret = null, drag = null, pop = null, popChip = null;
+    const VOID = ['BR', 'IMG', 'HR'];
     canvas.contentEditable = 'true';
     canvas.spellcheck = false;
 
     const isChip = n => n.nodeType === 1 && n.classList.contains('tag');
     const chips = () => [...canvas.querySelectorAll('.tag')];
-    function serializeDom(node = canvas) {
+    // Con formato (negrita, colores, listas…) se guarda HTML; si no, texto. Las etiquetas son siempre su código.
+    const formatted = () => !!canvas.querySelector(':scope *:not(.tag):not(br)');
+    function serializeDom(node = canvas, html = formatted()) {
       let out = '';
       node.childNodes.forEach(n => {
-        if (n.nodeType === 3) out += escapeText(n.data);
+        if (n.nodeType === 3) out += escapeText(html ? engine.escapeHtml(n.data).replace(/\n/g, '<br>') : n.data);
         else if (isChip(n)) out += n.dataset.src;
-        else if (n.tagName === 'BR') { if (n !== canvas.lastChild) out += '\n'; } // el último es de relleno
-        else out += (n.tagName === 'DIV' && out ? '\n' : '') + serializeDom(n);
+        else if (n.tagName === 'BR') { if (n !== canvas.lastChild) out += html ? '<br>' : '\n'; } // el último es de relleno
+        else if (html) {
+          const tag = n.tagName.toLowerCase(), attrs = [...n.attributes].map(a => ` ${a.name}="${escapeText(engine.escapeHtml(a.value))}"`).join('');
+          out += `<${tag}${attrs}>` + (VOID.includes(n.tagName) ? '' : serializeDom(n, true) + `</${tag}>`);
+        } else out += (n.tagName === 'DIV' && out ? '\n' : '') + serializeDom(n, false);
       });
       return out;
     }
@@ -168,9 +178,9 @@
       // Si borraste la apertura o el cierre de un bloque, se va también su pareja.
       for (const chip of chips()) if (chip.group && !(chip.group[0].isConnected && chip.group.at(-1).isConnected)) chip.group.forEach(c => c.remove());
       if (canvas.lastChild?.nodeName !== 'BR') canvas.append(document.createElement('br'));
-      const code = serializeDom();
+      const html = formatted(), code = serializeDom(canvas, html);
       canvas.classList.toggle('blank', !code);
-      onChange(code);
+      onChange(code, html);
     }
 
     function makeChip(cmd, src) {
@@ -206,8 +216,25 @@
     }
     function fragment(code) {
       const f = document.createDocumentFragment();
-      for (const t of engine.tokenize(code)) f.append(t.cmd ? makeChip(t.cmd, t.src) : document.createTextNode(t.text));
+      for (const t of engine.tokenize(code)) {
+        if (t.cmd) { f.append(makeChip(t.cmd, t.src)); continue; }
+        t.text.split('\n').forEach((line, i) => { if (i) f.append(document.createElement('br')); if (line) f.append(line); });
+      }
       return f;
+    }
+    // Snippet HTML: los comandos se marcan, se limpia el HTML y las marcas pasan a ser etiquetas.
+    // shortcut: un comando dentro de un atributo (href="{=url}") se pierde en modo Visual; en modo Código anda.
+    function htmlFragment(code) {
+      const tokens = engine.tokenize(code), cmds = [];
+      const tpl = document.createElement('template');
+      tpl.innerHTML = root.formView.sanitize(tokens.map(t => (t.cmd ? `\uE000${cmds.push(t) - 1}\uE001` : t.text)).join(''));
+      const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT), texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      for (const node of texts) {
+        if (!node.data.includes('\uE000')) continue;
+        node.replaceWith(...node.data.split(/\uE000(\d+)\uE001/).map((part, i) => (i % 2 ? makeChip(cmds[part].cmd, cmds[part].src) : part)).filter(p => p !== ''));
+      }
+      return tpl.content;
     }
 
     // ----- cursor, inserción y arrastre -----
@@ -280,11 +307,9 @@
     canvas.addEventListener('input', changed);
     canvas.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.target !== canvas) return;
+      if (getSelection().anchorNode?.parentElement?.closest('li')) return; // en una lista, Enter agrega un ítem
       e.preventDefault();
-      const range = current(), line = document.createTextNode('\n');
-      range.deleteContents();
-      range.insertNode(line);
-      moveCaret(line, 1);
+      document.execCommand('insertLineBreak');
       changed();
     });
     canvas.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
@@ -292,12 +317,29 @@
     for (const [group, kind, items] of PALETTE) {
       palette.append(el('h4', { textContent: group }));
       for (const [label, help, code] of items) {
-        const button = el('button', { type: 'button', className: `chip b-${kind}`, textContent: label, title: help, draggable: true });
-        button.onclick = () => insert(code, current());
+        const [icon, ...words] = label.split(' ');
+        const button = el('button', { type: 'button', className: `cmd b-${kind}`, title: 'Clic para agregar, o arrastrá', draggable: true },
+          el('span', { className: 'cicon', textContent: icon }), el('span', {}, el('b', { textContent: words.join(' ') }), el('small', { textContent: help })));
+        button.dataset.find = `${label} ${help} ${code}`.toLowerCase();
+        button.onclick = () => (code.startsWith('{time:') ? dateMenu(button) : insert(code, current()));
         button.ondragstart = e => startDrag(e, { code });
         button.ondragend = () => (drag = null);
         palette.append(button);
       }
+    }
+    function dateMenu(button) {
+      close();
+      const at = current(), today = new Date();
+      const items = DATE_MENU.map(f => (f ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); insert(`{time: ${f[0]}}`, at); } },
+        el('span', { textContent: f[1] }), el('small', { textContent: engine.formatDate(today, f[0]) })) : el('hr')));
+      pop = el('div', { className: 'pop datemenu b-data', role: 'menu', ariaLabel: 'Formato de fecha' }, ...items);
+      pop.onkeydown = e => { if (e.key === 'Escape') { close(); button.focus(); } };
+      document.body.append(pop);
+      const r = button.getBoundingClientRect();
+      pop.style.position = 'fixed';
+      pop.style.left = Math.max(8, r.left - pop.offsetWidth - 12) + 'px';
+      pop.style.top = Math.max(8, Math.min(r.top, innerHeight - pop.offsetHeight - 8)) + 'px';
+      pop.querySelector('button').focus();
     }
 
     // ----- panel de opciones -----
@@ -443,13 +485,35 @@
     }
 
     return {
-      load(src) {
+      load(src, html) {
         close();
         caret = null;
-        canvas.replaceChildren(fragment(src), document.createElement('br'));
+        canvas.replaceChildren(html ? htmlFragment(src) : fragment(src), document.createElement('br'));
         canvas.classList.toggle('blank', !src);
         pair(chips());
       },
+      // Para la barra de formato: vuelve a la selección del texto (el botón tocado se la llevó) y aplica el comando.
+      exec(cmd, value) {
+        const sel = getSelection();
+        if (!(sel.rangeCount && canvas.contains(sel.anchorNode))) {
+          canvas.focus();
+          if (caret && canvas.contains(caret.startContainer)) { sel.removeAllRanges(); sel.addRange(caret); }
+        }
+        document.execCommand('styleWithCSS', false, !['insertHTML', 'insertText', 'createLink', 'insertImage'].includes(cmd));
+        document.execCommand(cmd, false, value);
+        changed();
+      },
+      filter(query) {
+        const q = query.trim().toLowerCase();
+        let heading = null, any = false;
+        for (const n of palette.children) {
+          if (n.tagName === 'H4') { if (heading) heading.hidden = !any; heading = n; any = false; continue; }
+          n.hidden = !!q && !n.dataset.find.includes(q);
+          any ||= !n.hidden;
+        }
+        if (heading) heading.hidden = !any;
+      },
+      changed,
     };
   }
   editor.PALETTE = PALETTE;

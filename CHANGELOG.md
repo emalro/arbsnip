@@ -3,6 +3,11 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Editor nuevo: nombre, atajo con ▶ Probar y carpeta arriba; ✏️ Editar / 👁 Vista previa; comandos en un panel a la derecha con buscador; Compartir y Eliminar abajo del panel.
+- Barra de formato completa (negrita, cursiva, subrayado, tachado, enlace, imagen, colores, resaltado, alineación, fuente, tamaño, listas, subíndice, superíndice, quitar y copiar formato), tablas, emojis, ✨ Escribir con IA y buscar y reemplazar (Ctrl+F).
+- Los snippets con formato se guardan como HTML y se limpian (sin scripts ni eventos) antes de mostrarlos o insertarlos. Los del formato viejo (`**negrita**`) se pasan a HTML al editarlos.
+- "Fecha de hoy" abre un menú de formatos con un ejemplo de hoy.
+- Compartir un snippet: lo descarga y lo copia en el formato de Importar.
 - Copia de seguridad automática (opcional, en Ajustes): una vez por día guarda un archivo en Descargas › Arbsnip, solo si hubo cambios.
 - Sitios en pausa: Arbsnip no expande atajos ahí. Se pausa el sitio actual desde el botón de la barra o se edita la lista en Ajustes.
 - Las sugerencias funcionan con atajos que empiezan con cualquier símbolo (`;firma`, `#dir`), no solo `/`.

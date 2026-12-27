@@ -54,7 +54,10 @@
     // rich: función que convierte el markdown a HTML (ya escapado). chips: mostrar cursor, teclas, etc.
     return function draw(out, { rich, chips } = {}) {
       const seen = {}, nodes = [];
-      for (const p of out.parts) {
+      // Con formato, los tramos de texto seguidos van juntos: si no, una etiqueta abierta en uno se cerraría sola.
+      // shortcut: un campo en el medio igual corta el formato en la vista previa (no al insertar).
+      const parts = rich ? out.parts.reduce((all, p) => { const prev = all.at(-1); if (p.type === 'text' && !p.formula && prev?.type === 'text' && !prev.formula) all[all.length - 1] = { ...prev, v: prev.v + p.v }; else all.push(p); return all; }, []) : out.parts;
+      for (const p of parts) {
         if (p.type === 'text') {
           const s = span(p.formula ? 'fv-result' : '', p.v);
           if (rich) s.innerHTML = rich(p.v);
@@ -75,5 +78,36 @@
     };
   }
   formView.CSS = CSS;
+
+  // HTML de un snippet, limpio antes de mostrarlo o insertarlo: un snippet importado no puede traer scripts,
+  // eventos (onerror…) ni enlaces javascript:. Solo quedan etiquetas y estilos de formato.
+  const TAGS = new Set('B STRONG I EM U S STRIKE DEL SUB SUP A IMG BR P DIV SPAN FONT UL OL LI TABLE THEAD TBODY TR TD TH H1 H2 H3 BLOCKQUOTE CODE PRE HR'.split(' '));
+  const DROP = new Set('SCRIPT STYLE IFRAME OBJECT EMBED LINK META TEMPLATE SVG MATH FORM INPUT TEXTAREA SELECT BUTTON NOSCRIPT'.split(' '));
+  const CSS_OK = /^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-decoration-line|text-align|vertical-align|border|border-collapse|padding|width|margin-left)$/;
+  function sanitize(html) {
+    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    (function clean(node) {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 8) { n.remove(); continue; }
+        if (n.nodeType !== 1) continue;
+        if (DROP.has(n.tagName)) { n.remove(); continue; }
+        clean(n);
+        if (!TAGS.has(n.tagName)) { n.replaceWith(...n.childNodes); continue; }
+        for (const a of [...n.attributes]) {
+          const v = a.value.trim(), name = a.name;
+          const ok = (name === 'href' && /^(https?:|mailto:)/i.test(v)) || (name === 'src' && n.tagName === 'IMG' && /^(https:|data:image\/(png|jpe?g|gif|webp);)/i.test(v))
+            || ['alt', 'title', 'colspan', 'rowspan'].includes(name) || (n.tagName === 'FONT' && ['color', 'face', 'size'].includes(name)) || name === 'style';
+          if (!ok) n.removeAttribute(name);
+        }
+        if (n.hasAttribute('style')) {
+          const keep = [...n.style].filter(p => CSS_OK.test(p) && !/url\(|expression/i.test(n.style.getPropertyValue(p)));
+          const css = keep.map(p => `${p}:${n.style.getPropertyValue(p)}`).join(';');
+          if (css) n.setAttribute('style', css); else n.removeAttribute('style');
+        }
+      }
+    })(doc.body);
+    return doc.body.innerHTML;
+  }
+  formView.sanitize = sanitize;
   root.formView = formView;
 })(globalThis);

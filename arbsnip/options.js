@@ -124,7 +124,12 @@ function select(id) {
   current = id;
   const s = snippets.find(s => s.id === id) || { name: '', shortcut: '', folder: '', body: '', rich: false };
   for (const k of ['name', 'shortcut', 'folder', 'body']) F[k].value = s[k];
-  F.rich.checked = !!s.rich;
+  rich = s.rich;
+  // Formato viejo (**negrita**, _cursiva_): se pasa a HTML para editarlo con la barra. Se guarda así al tocar Guardar.
+  if (rich === true) {
+    F.body.value = Atajo.tokenize(s.body).map(t => (t.cmd ? t.src : Atajo.toHtml(t.text).replace(/[{}]/g, '\\$&'))).join('');
+    rich = 'html';
+  }
   for (const k of Object.keys(testValues)) delete testValues[k]; // cada snippet arranca con sus valores por defecto
   dirty = false;
   setMode(mode);
@@ -142,19 +147,33 @@ F.body.onscroll = () => ($('hl').scrollTop = F.body.scrollTop);
 let version = 0, testValues = {};
 document.head.append(Object.assign(document.createElement('style'), { textContent: formView.CSS }));
 const view = formView($('preview'), testValues, () => preview());
-const blocks = blockEditor({ palette: $('palette'), canvas: $('canvas'), snippets: () => snippets, onChange: code => { F.body.value = code; dirty = true; preview(); } });
-// El modo elegido se recuerda; los bloques son el predeterminado.
+// rich: false (texto), 'html' (con formato) o true (formato viejo, solo en snippets sin abrir).
+let rich = false;
+const blocks = blockEditor({ palette: $('palette'), canvas: $('canvas'), snippets: () => snippets, onChange: (code, html) => { F.body.value = code; rich = html ? 'html' : false; dirty = true; preview(); } });
+const askAi = prompt => chrome.runtime.sendMessage({ type: 'ai', prompt: `Escribí el texto de un snippet: un mensaje que se inserta con un atajo de teclado. Respondé solo con el texto, sin comillas ni explicaciones, en el idioma del pedido. Pedido: ${prompt}` })
+  .then(r => { if (r?.error) throw Error(r.error); return r.data; });
+const tools = toolbar({ box: $('toolbar'), blocks, canvas: $('canvas'), findbar: $('findbar'), ai: askAi, onCode: () => { mode = mode === 'code' ? 'blocks' : 'code'; try { localStorage.setItem('mode', mode); } catch {} setMode(mode); } });
+$('cmdsearch').oninput = () => blocks.filter($('cmdsearch').value);
+// El modo elegido se recuerda; el visual es el predeterminado.
 let mode = 'blocks';
 try { mode = localStorage.getItem('mode') || mode; } catch {}
 function setMode(shown) {
-  if (shown === 'blocks') blocks.load(F.body.value);
+  if (shown === 'blocks') blocks.load(F.body.value, rich === 'html');
   $('blocks').hidden = shown !== 'blocks';
   $('codebox').hidden = shown !== 'code';
-  $('m-blocks').setAttribute('aria-pressed', shown === 'blocks');
-  $('m-code').setAttribute('aria-pressed', shown === 'code');
+  tools.codeMode(shown === 'code');
   if (shown === 'code') paint();
 }
-for (const m of ['blocks', 'code']) $('m-' + m).onclick = () => { mode = m; try { localStorage.setItem('mode', m); } catch {} setMode(m); };
+// Editar o Vista previa (con el campo de prueba).
+function setView(v) {
+  $('editpane').hidden = v !== 'edit';
+  $('previewpane').hidden = v !== 'preview';
+  $('v-edit').setAttribute('aria-pressed', v === 'edit');
+  $('v-preview').setAttribute('aria-pressed', v === 'preview');
+}
+$('v-edit').onclick = () => setView('edit');
+$('v-preview').onclick = () => setView('preview');
+setView('edit');
 // Atajo sugerido a partir del nombre, para no tener que pensarlo.
 F.name.onchange = () => {
   if (F.shortcut.value) return;
@@ -169,10 +188,10 @@ async function preview() {
   const mine = ++version;
   paint();
   try {
-    const out = await Atajo.render(F.body.value, { values: testValues, snippets, clipboard: '[portapapeles]', tables: Atajo.parseTables(tables),
+    const out = await Atajo.render(F.body.value, { values: testValues, snippets, clipboard: '[portapapeles]', tables: Atajo.parseTables(tables), html: rich === 'html',
       fetch: async () => { throw Error('La vista previa no hace peticiones web'); }, final: false, inline: true });
     if (mine !== version) return;
-    view(out, { chips: true, rich: F.rich.checked ? t => Atajo.toHtml(t).replace(/<img [^>]*>/g, '[imagen]') : null });
+    view(out, { chips: true, rich: rich ? t => formView.sanitize(Atajo.asHtml(t, rich)) : null });
     notice(out.warnings.filter(w => !out.parts.some(p => p.type === 'error' && p.v === w)).map(w => '⚠ ' + w).join('\n'));
   } catch (e) { if (mine === version) { view({ parts: [], fields: [] }); notice('⚠ ' + e.message); } }
 }
@@ -180,7 +199,7 @@ async function preview() {
 form.oninput = () => { dirty = true; preview(); };
 form.onsubmit = async e => {
   e.preventDefault();
-  const s = { id: current || crypto.randomUUID(), name: F.name.value.trim(), shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich: F.rich.checked };
+  const s = { id: current || crypto.randomUUID(), name: F.name.value.trim(), shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich };
   if (s.shortcut && snippets.some(x => x.id !== s.id && x.shortcut === s.shortcut)) return flash('Ese atajo ya existe');
   try { Atajo.parse(s.body); } catch (err) { return flash(err.message); }
   snippets = [...snippets.filter(x => x.id !== s.id), s];
@@ -204,14 +223,28 @@ $('suggest').onchange = () => chrome.storage.local.set({ suggest: $('suggest').c
 $('run').onclick = () => {
   const body = F.body.value;
   try { Atajo.parse(body); } catch (err) { return flash(err.message); }
-  atajoTry({ id: current || 'prueba', name: F.name.value || 'Prueba', shortcut: '', body, rich: F.rich.checked }, $('try'));
+  setView('preview');
+  atajoTry({ id: current || 'prueba', name: F.name.value || 'Prueba', shortcut: '', body, rich }, $('try'));
+};
+// Compartir: copia el snippet (y las tablas que usa) en el mismo formato que Importar.
+$('share').onclick = async () => {
+  const s = { name: F.name.value.trim() || 'Sin nombre', shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich };
+  const used = Object.fromEntries(Object.entries(tables).filter(([n]) => s.body.includes(n)));
+  const json = JSON.stringify({ snippets: [s], tables: used }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = `arbsnip-${s.name.normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'snippet'}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  await navigator.clipboard.writeText(json).catch(() => {});
+  flash('Copiado y descargado. Quien lo reciba lo carga en Ajustes › Importar.');
 };
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
 function insert(code) {
   if ($('codebox').hidden) F.body.value += code;
   else { F.body.setRangeText(code, F.body.selectionStart, F.body.selectionEnd, 'end'); F.body.focus(); }
-  if (!$('blocks').hidden) blocks.load(F.body.value);
+  if (!$('blocks').hidden) blocks.load(F.body.value, rich === 'html');
   dirty = true;
   preview();
 }
@@ -280,7 +313,7 @@ $('import').onchange = async e => {
   try {
     const file = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(file.snippets)) throw Error('El archivo no tiene snippets');
-    const incoming = file.snippets.filter(s => typeof s?.body === 'string').map(s => ({ id: crypto.randomUUID(), name: String(s.name || 'Sin nombre'), shortcut: String(s.shortcut || ''), folder: String(s.folder || ''), body: s.body, rich: !!s.rich }));
+    const incoming = file.snippets.filter(s => typeof s?.body === 'string').map(s => ({ id: crypto.randomUUID(), name: String(s.name || 'Sin nombre'), shortcut: String(s.shortcut || ''), folder: String(s.folder || ''), body: s.body, rich: s.rich === 'html' ? 'html' : !!s.rich }));
     const net = [...new Set(incoming.flatMap(s => Atajo.networkUses(s.body)))];
     if (incoming.some(s => /\{(click|key)\b/.test(s.body))) net.push('(además hacen clics o pulsan teclas en la página)');
     if (net.length && !confirm(`Estos snippets pueden enviar datos a:\n${net.join('\n')}\n\nImportá solo si confiás en quien te los pasó. ¿Continuar?`)) return;

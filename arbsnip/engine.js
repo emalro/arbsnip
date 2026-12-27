@@ -246,7 +246,8 @@
   }
 
   // ---------- render ----------
-  // env: { values, tables, snippets, clipboard, site(what, selector), fetch(req), ai(prompt), final }
+  // env: { values, tables, snippets, clipboard, site(what, selector), fetch(req), ai(prompt), final, html }
+  // html: el snippet es HTML; lo que producen los comandos (respuestas, fórmulas, portapapeles, web) se escapa.
   async function render(src, env) {
     const vars = Object.create(null);
     let fields, parts, warnings, prevNames = null;
@@ -260,6 +261,7 @@
       if (names === prevNames || !names) break;
       prevNames = names;
     }
+    if (env.html) for (const p of parts) if (p.type === 'text' && !p.raw) p.v = escapeHtml(String(p.v));
     return { parts, fields, warnings };
 
     function text(v) { parts.push({ type: 'text', v }); }
@@ -303,7 +305,7 @@
     async function walk(nodes, depth) {
       if (depth > 10) throw Error('Demasiados {import} anidados (¿ciclo?)');
       for (const n of nodes) {
-        if (n.text !== undefined) { text(n.text); continue; }
+        if (n.text !== undefined) { parts.push({ type: 'text', v: n.text, raw: true }); continue; }
         if (n.cmd === 'if') {
           const b = n.branches.find(b => b.cond === null || truthy(ev(b.cond)));
           if (b) await walk(b.body, depth);
@@ -460,12 +462,21 @@
       .replace(/\n/g, '<br>');
   }
 
+  const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Texto plano de un snippet HTML, para campos que no aceptan formato.
+  const htmlToPlain = s => s.replace(/\r?\n/g, '').replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|blockquote|pre)>/gi, '\n').replace(/<li[^>]*>/gi, '• ')
+    .replace(/<\/t[dh]>/gi, '\t').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\t\n/g, '\n').replace(/\n+$/, '');
+  // rich: false (texto), true (formato viejo, tipo markdown) o 'html'.
+  const asHtml = (s, rich) => (rich === 'html' ? s : toHtml(s));
+  const asPlain = (s, rich) => (rich === 'html' ? htmlToPlain(s) : rich ? toPlain(s) : s);
+
   const toPlain = s => s.replace(/!?\[([^\]]*)\]\(((?:https?:\/\/|mailto:)[^)\s]+)\)/g, '$1 ($2)')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,;:!?)])/g, '$1$2');
 
   // Dominios a los que un snippet puede mandar datos; se muestran al importar.
   const networkUses = body => [...body.matchAll(/\{(urlload|urlsend|ai)\s*:\s*([^;}]*)/g)].map(m => (m[1] === 'ai' ? 'IA' : m[2].trim()));
 
-  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
+  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);

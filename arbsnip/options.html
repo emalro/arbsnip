@@ -7,24 +7,37 @@
 <main id="snippets" class="tab grid">
 <aside class="card"><input id="search" placeholder="🔍 Buscar" aria-label="Buscar"><div id="list"></div></aside>
 <form id="editor" class="card">
-<div class="bar"><button type="button" id="new">+ Nuevo</button><button class="primary">Guardar</button><button type="button" id="run">▶ Probar</button><button type="button" id="delete" class="danger">Eliminar</button><span id="msg" role="status"></span>
-<span class="modes" role="group" aria-label="Modo de edición"><button type="button" id="m-blocks">🧩 Visual</button><button type="button" id="m-code">&lt;/&gt; Código</button></span></div>
-<div class="row"><label>¿Cómo se llama?<input name="name" required placeholder="Saludo a clientes"></label><label>Escribís esto…<input name="shortcut" placeholder="/hola"></label><label>Carpeta<input name="folder" placeholder="opcional"></label></div>
-<div id="blocks"><div id="palette" aria-label="Bloques disponibles"></div><div class="sheet"><div id="canvas" role="textbox" aria-multiline="true" aria-label="Tu snippet" data-hint="Escribí tu mensaje acá. Sumá preguntas o acciones con los botones de la izquierda (clic o arrastrar)."></div></div></div>
+<div class="top">
+<label class="field"><span>Nombre</span><input name="name" required placeholder="Saludo a clientes"></label>
+<label class="field"><span>Atajo (lo que escribís)</span><span class="inrow"><input name="shortcut" placeholder="/hola"><button type="button" id="run" title="Probar el snippet en la vista previa">▶ Probar</button></span></label>
+<label class="field slim"><span>Carpeta</span><input name="folder" placeholder="opcional"></label>
+<span class="modes" role="group" aria-label="Vista"><button type="button" id="v-edit">✏️ Editar</button><button type="button" id="v-preview">👁 Vista previa</button></span>
+</div>
+<div class="bar"><button type="button" id="new">+ Nuevo</button><button class="primary">Guardar</button><span id="msg" role="status"></span></div>
+<div id="editpane">
+<div id="toolbar" role="toolbar" aria-label="Formato del texto"></div>
+<div id="findbar" class="findbar" hidden><input id="findq" placeholder="Buscar" aria-label="Buscar en el texto"><input id="findr" placeholder="Reemplazar por" aria-label="Reemplazar por">
+<button type="button" id="findnext">Siguiente</button><button type="button" id="findall">Reemplazar todo</button><span id="findn" role="status"></span><button type="button" id="findclose" aria-label="Cerrar búsqueda">✕</button></div>
+<div id="blocks"><div class="sheet"><div id="canvas" role="textbox" aria-multiline="true" aria-label="Tu snippet" data-hint="Escribí tu mensaje acá. Sumá preguntas o acciones desde los comandos de la derecha (clic o arrastrar)."></div></div></div>
 <div id="codebox"><div id="cmds"></div><label>Código<div class="code"><pre id="hl" aria-hidden="true"></pre><textarea name="body" rows="18" spellcheck="false"></textarea></div></label></div>
-<label class="check"><input type="checkbox" name="rich"> Permitir formato: **negrita**, _cursiva_, [enlace](https://…)</label>
-</form>
-<div class="side"><div class="card"><h2>Así va a quedar</h2><p><small>Completá los campos para verlo en vivo.</small></p><div id="preview"></div><div id="warnings" role="alert"></div></div>
-<div class="card"><h2>Campo de prueba</h2><p><small>Tocá ▶ Probar, o escribí un atajo guardado. Se ejecuta de verdad (incluidos los envíos web y la IA), salvo los clics.</small></p>
+</div>
+<div id="previewpane" hidden>
+<h2>Así va a quedar</h2><p><small>Completá los campos para verlo en vivo.</small></p><div id="preview"></div><div id="warnings" role="alert"></div>
+<h2>Campo de prueba</h2><p><small>▶ Probar inserta el snippet acá, o escribí un atajo guardado. Se ejecuta de verdad (incluidos los envíos web y la IA), salvo los clics.</small></p>
 <div id="try" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Campo de prueba"></div>
-<input id="try2" aria-label="Segundo campo" placeholder="Segundo campo (para probar la tecla Tab)"></div></div>
+<input id="try2" aria-label="Segundo campo" placeholder="Segundo campo (para probar la tecla Tab)">
+</div>
+</form>
+<aside class="card cmdpanel"><input id="cmdsearch" type="search" placeholder="🔍 Buscar comandos" aria-label="Buscar comandos"><div id="palette" aria-label="Comandos"></div>
+<div class="panelfoot"><button type="button" id="share" title="Copia el snippet para pasárselo a alguien">🔗 Compartir</button><button type="button" id="delete" class="danger">🗑 Eliminar</button></div></aside>
 </main>
 
 <main id="guide" class="tab" hidden>
-<div class="card intro"><h2>Cómo funciona</h2><ol><li>Tocá <b>+ Nuevo</b> y ponele un nombre. El atajo se sugiere solo (por ejemplo <code>/hola</code>).</li><li>Escribí tu mensaje como en cualquier cuadro de texto.</li><li>Sumá funciones desde la paleta de colores: un clic las pone donde está el cursor, o arrastralas.</li><li>Tocá <b>Guardar</b>. Después escribí el atajo en cualquier campo de texto.</li><li>Si tiene preguntas, completalas y apretá <kbd>Enter</kbd> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd> en respuestas largas).</li></ol>
-<p><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> abre el buscador. No funciona en Google Docs ni en páginas internas del navegador.</p></div>
+<div class="card intro"><h2>Cómo funciona</h2><ol><li>Tocá <b>+ Nuevo</b> y ponele un nombre. El atajo se sugiere solo (por ejemplo <code>/hola</code>).</li><li>Escribí tu mensaje como en cualquier cuadro de texto.</li><li>Dale formato con la barra de arriba del texto (negrita, colores, listas, tablas, emojis…).</li><li>Sumá comandos desde el panel de la derecha: un clic los pone donde está el cursor, o arrastralos. El buscador de arriba del panel los filtra.</li><li>Tocá <b>Guardar</b>. Después escribí el atajo en cualquier campo de texto.</li><li>Si tiene preguntas, completalas y apretá <kbd>Enter</kbd> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd> en respuestas largas).</li></ol>
+<p><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> abre el buscador. No funciona en páginas internas del navegador.</p></div>
 <div class="card intro"><h2>🧩 Modo Visual</h2><p>Cada función es una etiqueta dentro del texto, como <span class="tag b-form">✏️ cliente</span>.</p>
-<ul><li><b>Tocala</b> para cambiar sus opciones o quitarla.</li><li><b>Arrastrala</b> para moverla.</li><li>Las que abren y cierran (<span class="tag b-logic">🔀 Si</span> … <span class="tag b-logic">fin si</span>) envuelven lo que quede en el medio. Si seleccionás texto antes de agregarla, queda adentro.</li><li>A la derecha, <b>Así va a quedar</b> muestra el resultado, y <b>▶ Probar</b> lo ejecuta en el campo de prueba.</li></ul></div>
+<ul><li><b>Tocala</b> para cambiar sus opciones o quitarla.</li><li><b>Arrastrala</b> para moverla.</li><li>Las que abren y cierran (<span class="tag b-logic">🔀 Si</span> … <span class="tag b-logic">fin si</span>) envuelven lo que quede en el medio. Si seleccionás texto antes de agregarla, queda adentro.</li><li><b>👁 Vista previa</b> muestra el resultado, y <b>▶ Probar</b> lo ejecuta en el campo de prueba.</li></ul>
+<p><b>Formato:</b> si usás la barra, el snippet se guarda con formato. En editores que lo aceptan (Gmail, Docs) se inserta tal cual; en campos de texto simple, sin formato. <b>✨ Escribir con IA</b> redacta el texto con tu clave de Ajustes › IA, y <b>🔎</b> (o <kbd>Ctrl</kbd>+<kbd>F</kbd>) busca y reemplaza.</p></div>
 <div class="card intro"><h2>&lt;/&gt; Modo Código</h2><p>Es el mismo snippet escrito como texto: cada etiqueta es un comando entre llaves, como <code>{formtext: name=cliente}</code>. Podés pasar de un modo al otro cuando quieras. Sirve para fórmulas avanzadas y para las funciones que no están en la paleta.</p>
 <p>Para escribir una llave literal usá <code>\{</code> (en Visual se hace solo).</p>
 <p>Funciones para fórmulas: upper, lower, proper, trim, len, substring, replace, split, join, contains, startswith, endswith, round, floor, ceil, abs, min, max, sum, count, number, seq, random, if, hoy (por ejemplo <code>{=hoy()}</code> o <code>{=hoy(-1)}</code>).</p></div>
@@ -66,5 +79,5 @@ UY|CL,*,9000,7 días
 <div class="card narrow"><h2>Tema</h2><label>Apariencia<select id="theme"><option value="auto">Como el sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
 <div class="card narrow"><h2>IA</h2><p>Para <code>{ai: instrucción}</code>. Usa tu propia clave de API de Anthropic (se cobra por uso). Se guarda sin cifrar en este navegador.</p>
 <label>Clave<input id="key" type="password" autocomplete="off"></label><label>Modelo<input id="model" placeholder="claude-haiku-5-5"></label><button id="aisave" class="primary">Guardar</button></div></main>
-<script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="options.js"></script>
+<script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="toolbar.js"></script><script src="options.js"></script>
 </html>
