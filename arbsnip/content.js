@@ -21,8 +21,10 @@
   }, true);
   // El sitio de la pestaña, también desde un iframe. shortcut: en Firefox no hay ancestorOrigins y un iframe en blanco no se pausa, mejorarlo si alguien lo nota.
   const tabSite = (() => { try { return new URL(location.ancestorOrigins?.[location.ancestorOrigins.length - 1] || location.href).hostname; } catch { return ''; } })();
-  const load = () => chrome.storage.local.get(['snippets', 'tables', 'suggest', 'blocked', 'theme']).then(d => {
+  let siteFolders = new Set();
+  const load = () => chrome.storage.local.get(['snippets', 'tables', 'suggest', 'blocked', 'theme', 'folderSites']).then(d => {
     suggest = d.suggest !== false;
+    siteFolders = new Set(Object.entries(d.folderSites || {}).filter(([, sites]) => Atajo.siteMatches(tabSite, sites)).map(([f]) => f));
     paused = (d.blocked || []).includes(tabSite);
     theme = d.theme || 'auto';
     data = { snippets: d.snippets || [], tables: Atajo.parseTables(d.tables || {}) };
@@ -92,7 +94,9 @@
     if (snip && e.inputType === 'insertText') return expand(snip, spotFor(snip.shortcut.length));
     const token = suggest && Atajo.suggestToken(before, data.snippets.map(s => s.shortcut));
     if (!token) return;
-    const found = data.snippets.filter(s => s.shortcut.startsWith(token)).sort((a, b) => a.shortcut.localeCompare(b.shortcut)).slice(0, 6);
+    // Primero los de las carpetas de este sitio.
+    const t = token.toLowerCase(), here = s => (siteFolders.has(s.folder || '') ? 0 : 1);
+    const found = data.snippets.filter(s => s.shortcut.toLowerCase().startsWith(t)).sort((a, b) => here(a) - here(b) || a.shortcut.localeCompare(b.shortcut)).slice(0, 6);
     if (found.length) showMenu(found, spotFor(token.length), caretRect(el));
   }, true);
 
@@ -185,7 +189,7 @@
     if (msg.type !== 'insert' || !snip) return;
     if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles
     const spot = 'start' in last || 'range' in last ? last : snapshot(last.el);
-    expand(snip, spot);
+    expand(snip, spot, msg.values); // values: desde el historial, el formulario abre con lo de aquella vez
     reply(true);
   });
 
@@ -209,7 +213,7 @@
     return { url: location.href, domain: location.hostname, title: document.title, selection: String(getSelection()) }[what] || '';
   }
 
-  async function expand(snip, spot) {
+  async function expand(snip, spot, values = {}) {
     busy = true;
     typed = '';
     try {
@@ -217,8 +221,9 @@
       const bodies = [snip.body, ...data.snippets.filter(s => snip.body.includes('{import')).map(s => s.body)];
       const clipboard = bodies.some(b => b.includes('{clipboard')) ? readClipboard() : '';
       const cache = new Map();
+      const { counters = {} } = await chrome.storage.local.get('counters');
       const env = {
-        values: {}, tables: data.tables, snippets: data.snippets, clipboard, site, final: false, html: snip.rich === 'html',
+        values: { ...values }, counters, tables: data.tables, snippets: data.snippets, clipboard, site, final: false, html: snip.rich === 'html',
         fetch: req => { if (!cache.has(req.url)) cache.set(req.url, call({ type: 'fetch', req })); return cache.get(req.url); },
         ai: prompt => call({ type: 'ai', prompt }),
       };
@@ -237,10 +242,19 @@
       const { fx = {} } = await chrome.storage.local.get('fx');
       celebrate({ ...fx, ...origin(), text: snip.name, doc: ui });
       const chars = out.parts.reduce((n, p) => n + (p.type === 'text' ? p.v.length : 0), 0);
-      const { stats = {} } = await chrome.storage.local.get('stats');
+      const { stats = {}, history = [], keepHistory } = await chrome.storage.local.get(['stats', 'history', 'keepHistory']);
       const s = stats[snip.id] || { uses: 0, saved: 0 };
       stats[snip.id] = { uses: s.uses + 1, saved: s.saved + Math.max(0, chars - snip.shortcut.length) };
-      if (!spot.test) await chrome.storage.local.set({ stats });
+      if (!spot.test) {
+        const save = { stats };
+        if (Object.keys(out.counters).length) save.counters = { ...(await chrome.storage.local.get('counters')).counters, ...out.counters };
+        // Historial: los últimos 30, con lo que se completó en el formulario.
+        if (keepHistory !== false) {
+          const used = Object.fromEntries(out.fields.map(f => [f.name, env.values[f.name]]).filter(([, v]) => v !== undefined));
+          save.history = [{ id: snip.id, at: Date.now(), values: used }, ...history].slice(0, 30);
+        }
+        await chrome.storage.local.set(save);
+      }
     } catch (e) {
       alert('Arbsnip: ' + e.message);
     } finally {

@@ -115,13 +115,13 @@
   const PALETTE = [
     ['Preguntar', 'form', [['✏️ Pregunta corta', 'Pide un dato de una línea', '{formtext: name=#}'], ['📄 Respuesta larga', 'Pide varias líneas', '{formparagraph: name=#}'], ['🔽 Lista de opciones', 'Elegir de una lista', '{formmenu: name=#; Opción 1; Opción 2}'], ['☑️ Casilla', 'Incluye algo solo si la marcás', '{formtoggle: name=#}{endformtoggle}'], ['📅 Elegir fecha', 'Muestra un calendario', '{formdate: DD/MM/YYYY; name=#; default=hoy()}']]],
     ['Decidir', 'logic', [['🔀 Si…', 'Muestra algo según una respuesta', '{if: # = ""}{endif}'], ['🔁 Repetir', 'Repite lo de adentro', '{repeat: 3}{endrepeat}'], ['⛔ Bloquear', 'Avisa y no deja insertar', '{error: Revisá los datos}']]],
-    ['Automático', 'data', [['💬 Repetir respuesta', 'Vuelve a escribir un dato', '{=#}'], ['🧮 Calcular', 'Suma, resta, multiplica o divide', '{=1 + 1}'], ['🕒 Fecha de hoy', 'Fecha u hora actual', '{time: DD/MM/YYYY}'], ['📋 Portapapeles', 'Pega lo que copiaste', '{clipboard}'], ['📍 Cursor', 'Dónde queda el cursor al terminar', '{cursor}'], ['🌐 Datos de la página', 'Título o dirección', '{site: title}'], ['🧩 Otro snippet', 'Inserta otro dentro', '{import: }']]],
+    ['Automático', 'data', [['💬 Repetir respuesta', 'Vuelve a escribir un dato', '{=#}'], ['🧮 Calcular', 'Suma, resta, multiplica o divide', '{=1 + 1}'], ['🕒 Fecha de hoy', 'Fecha u hora actual', '{time: DD/MM/YYYY}'], ['📋 Portapapeles', 'Pega lo que copiaste', '{clipboard}'], ['📍 Cursor', 'Dónde queda el cursor al terminar', '{cursor}'], ['🔢 Contador', 'Número que sube cada vez que lo insertás', '{counter: casos}'], ['🌐 Datos de la página', 'Título o dirección', '{site: title}'], ['🧩 Otro snippet', 'Inserta otro dentro', '{import: }']]],
     ['Acciones', 'auto', [['⌨️ Apretar tecla', 'Por ejemplo Tab o Enter', '{key: tab}'], ['🖱️ Hacer clic', 'En un botón de la página', '{click}'], ['⏱️ Esperar', 'Pausa en segundos', '{wait: 1s}'], ['✨ Pedir a la IA', 'Necesita tu clave', '{ai: Escribí un saludo}']]],
   ];
   const LOOK = {
     formtext: ['✏️', 'Pregunta corta', 'form'], formparagraph: ['📄', 'Respuesta larga', 'form'], formmenu: ['🔽', 'Lista de opciones', 'form'], formtoggle: ['☑️', 'Casilla', 'form'], endformtoggle: ['', 'fin casilla', 'form'], formdate: ['📅', 'Elegir fecha', 'form'],
     if: ['🔀', 'Si', 'logic'], elseif: ['', 'si no, si', 'logic'], else: ['', 'si no', 'logic'], endif: ['', 'fin si', 'logic'], repeat: ['🔁', 'Repetir', 'logic'], endrepeat: ['', 'fin repetir', 'logic'], error: ['⛔', 'Bloquear', 'logic'],
-    '=': ['🧮', 'Calcular', 'data'], run: ['⚙️', 'Variable', 'data'], time: ['🕒', 'Fecha de hoy', 'data'], clipboard: ['📋', 'Portapapeles', 'data'], cursor: ['📍', 'Cursor', 'data'], site: ['🌐', 'Datos de la página', 'data'], import: ['🧩', 'Otro snippet', 'data'], note: ['🗒️', 'Nota', 'text'], endnote: ['', 'fin nota', 'text'],
+    '=': ['🧮', 'Calcular', 'data'], run: ['⚙️', 'Variable', 'data'], time: ['🕒', 'Fecha de hoy', 'data'], clipboard: ['📋', 'Portapapeles', 'data'], cursor: ['📍', 'Cursor', 'data'], counter: ['🔢', 'Contador', 'data'], site: ['🌐', 'Datos de la página', 'data'], import: ['🧩', 'Otro snippet', 'data'], note: ['🗒️', 'Nota', 'text'], endnote: ['', 'fin nota', 'text'],
     key: ['⌨️', 'Apretar tecla', 'auto'], click: ['🖱️', 'Hacer clic', 'auto'], wait: ['⏱️', 'Esperar', 'auto'], ai: ['✨', 'Pedir a la IA', 'web'], urlload: ['🌍', 'Traer de web', 'web'], urlsend: ['📤', 'Enviar a web', 'web'],
   };
   // Menú de "Fecha de hoy": cada formato con un ejemplo de hoy.
@@ -435,7 +435,11 @@
         return c;
       };
       switch (node.cmd) {
-        case 'formtext': case 'formparagraph': return [nameBox(), setting('default', 'Valor inicial (opcional)')];
+        case 'formtext': case 'formparagraph': return [nameBox(), setting('default', 'Valor inicial (opcional)'),
+          choose('Obligatoria', [['', 'no'], ['sí', 'sí, no deja insertar si está vacía']], args.set.required || '', v => (args.set.required = v)),
+          choose('Formato', [['', 'cualquier texto'], ['number', 'número'], ['amount', 'monto (1.250,50)'], ['email', 'email'], ['digits', 'solo números'], ...[4, 8, 11, 16, 22].map(n => [`digits:${n}`, `exactamente ${n} dígitos`])],
+            args.set.format || '', v => (args.set.format = v))];
+        case 'counter': return [first('Nombre del contador'), setting('start', 'Empieza en', { type: 'number', placeholder: '1' }), setting('pad', 'Ceros adelante (cantidad de cifras)', { type: 'number', placeholder: 'ej.: 4 → 0001' })];
         case 'formmenu': return [nameBox(), labeled('Opciones (una por renglón)', input(args.pos.join('\n'), v => { args.pos = v.split('\n'); write(); }, { rows: Math.max(3, args.pos.length + 1) })),
           choose('Se puede elegir', [['', 'una sola'], ['yes', 'varias']], args.set.multiple || '', v => (args.set.multiple = v))];
         case 'formtoggle': return [nameBox(), choose('Empieza', [['', 'sin marcar'], ['yes', 'marcada']], args.set.default || '', v => (args.set.default = v))];

@@ -2,8 +2,8 @@
 (function (root) {
   const COMMANDS = ['formtext', 'formparagraph', 'formmenu', 'formtoggle', 'endformtoggle', 'formdate', 'time', 'clipboard',
     'cursor', 'if', 'elseif', 'else', 'endif', 'repeat', 'endrepeat', 'import', 'site', 'urlload', 'urlsend', 'ai', 'key',
-    'click', 'wait', 'error', 'note', 'endnote', 'run'];
-  const SETTINGS = /^\s*(name|default|cols|rows|multiple|shift|at|selector|path|method|body)\s*=(?!=)\s*/;
+    'click', 'wait', 'error', 'note', 'endnote', 'run', 'counter'];
+  const SETTINGS = /^\s*(name|default|cols|rows|multiple|shift|at|selector|path|method|body|required|format|start|pad)\s*=(?!=)\s*/;
 
   // ---------- fórmulas ----------
   const FN = {
@@ -252,6 +252,7 @@
     const vars = Object.create(null);
     let fields, parts, warnings, prevNames = null;
     const warn = w => { if (!warnings.includes(w)) warnings.push(w); };
+    const counters = {};
     const ev = s => evaluate(s, vars, env.tables, warn);
     // Segunda pasada: permite usar en una fórmula un campo definido más abajo.
     for (let pass = 0; pass < 3; pass++) {
@@ -262,7 +263,7 @@
       prevNames = names;
     }
     if (env.html) for (const p of parts) if (p.type === 'text' && !p.raw) p.v = escapeHtml(String(p.v));
-    return { parts, fields, warnings };
+    return { parts, fields, warnings, counters };
 
     function text(v) { parts.push({ type: 'text', v }); }
     async function sub(s) {
@@ -290,6 +291,8 @@
       const given = own(env.values, name);
       const value = given !== undefined ? given : f.def;
       vars[name] = value;
+      const problem = checkField(name, value, set);
+      if (problem) warn(problem); // un aviso no deja insertar
       if (env.inline) parts.push({ type: 'field', name });
       return value;
     }
@@ -370,6 +373,14 @@
             break;
           }
           case 'clipboard': text(env.clipboard || ''); break;
+          // Número que sube cada vez que el snippet se inserta de verdad (quien inserta guarda out.counters).
+          case 'counter': {
+            const name = first || 'contador', last = own(env.counters || {}, name);
+            const v = counters[name] ?? (last !== undefined ? Number(last) + 1 : Number(set.start ?? 1) || 1);
+            counters[name] = v;
+            text(set.pad ? String(v).padStart(Math.min(20, +set.pad || 0), '0') : String(v));
+            break;
+          }
           case 'cursor': parts.push({ type: 'cursor' }); break;
           case 'import': {
             const s = (env.snippets || []).find(s => s.shortcut === first);
@@ -422,11 +433,38 @@
 
   // Lo que se está escribiendo de un atajo que empieza con un símbolo (/, ;, #…), para sugerir.
   // Los atajos que empiezan con letra o número no sugieren: si no, cualquier palabra abriría la lista.
+  // Los que empiezan con letra o número (osee) sugieren desde 2 caracteres y solo si algún atajo empieza así:
+  // si no, cualquier palabra abriría la lista.
   const suggestToken = (before, shortcuts) => {
     const marks = new Set(shortcuts.map(s => s[0]).filter(c => c && !/[\p{L}\p{N}]/u.test(c)));
     const word = before.match(/(?:^|\s)(\S+)$/)?.[1];
-    return word && marks.has(word[0]) ? word : '';
+    if (!word) return '';
+    if (marks.has(word[0])) return word;
+    const w = word.toLowerCase();
+    return word.length >= 2 && shortcuts.some(s => s.length > word.length && s.toLowerCase().startsWith(w)) ? word : '';
   };
+  // Carpetas por sitio: el dominio coincide si es el mismo o un subdominio.
+  const siteMatches = (host, sites = []) => !!host && sites.some(s => host === s || host.endsWith('.' + s));
+
+  // Validación de campos: required=sí y format=number|amount|email|digits|digits:N.
+  const FIELD_FORMATS = {
+    number: [/^-?\d+([.,]\d+)?$/, 'un número'],
+    amount: [/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$|^-?\d+(\.\d{1,2})?$/, 'un monto (ej.: 1.250,50)'],
+    email: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'un email'],
+    digits: [/^\d+$/, 'solo números'],
+  };
+  const FORMAT_ALIAS = { numero: 'number', 'número': 'number', monto: 'amount', digitos: 'digits', 'dígitos': 'digits' };
+  function checkField(name, value, set) {
+    const v = (Array.isArray(value) ? value.join('') : value === false ? '' : String(value ?? '')).trim();
+    if (!v) return set.required && !/^(no|false|0)$/i.test(set.required) ? `Completá "${name}"` : '';
+    const f = String(set.format || '').trim().toLowerCase();
+    if (!f) return '';
+    const n = f.match(/^(\D+):(\d+)$/);
+    if (n && (FORMAT_ALIAS[n[1]] || n[1]) === 'digits') return new RegExp(`^\\d{${n[2]}}$`).test(v) ? '' : `"${name}" tiene que tener ${n[2]} dígitos`;
+    const rule = FIELD_FORMATS[FORMAT_ALIAS[f] || f];
+    if (!rule) return `Formato desconocido en "${name}": ${set.format}`;
+    return rule[0].test(v) ? '' : `"${name}" tiene que ser ${rule[1]}`;
+  }
 
   // Tema elegido a mano: se reescriben las reglas @media(prefers-color-scheme:dark) de una hoja de estilos.
   const themed = new WeakMap();
@@ -477,6 +515,6 @@
   // Dominios a los que un snippet puede mandar datos; se muestran al importar.
   const networkUses = body => [...body.matchAll(/\{(urlload|urlsend|ai)\s*:\s*([^;}]*)/g)].map(m => (m[1] === 'ai' ? 'IA' : m[2].trim()));
 
-  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
+  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, siteMatches, checkField, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);

@@ -52,7 +52,11 @@ Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botó
 
 - **Guardar selección:** seleccioná texto en una web, clic derecho, **Guardar en Arbsnip**.
 - **Atajos:** pueden ser cualquier texto (`/firma`, `;firma`, `xfirma`).
-- **Sugerencias:** al empezar a escribir un atajo que arranca con un símbolo (`/`, `;`, `#`…) aparece la lista; `Tab` inserta, las flechas eligen y `Esc` la cierra. Se apaga en Ajustes.
+- **Sugerencias:** al empezar a escribir un atajo aparece la lista: con un símbolo (`/`, `;`, `#`…) desde el primer carácter, y con letra (`osee`) desde el segundo, solo si algún atajo empieza así; `Tab` inserta, las flechas eligen y `Esc` la cierra. Se apaga en Ajustes.
+- **Carpetas por sitio:** el botón 🌐 de una carpeta elige sitios (ej.: `crm.empresa.com`). Ahí sus snippets aparecen primero en el buscador y en las sugerencias.
+- **Historial:** el buscador de la barra muestra los últimos insertados con lo que completaste; un clic los vuelve a insertar con esos datos. Se apaga o borra en Ajustes.
+- **Validar campos:** `required=sí` y `format=number|amount|email|digits|digits:22` en una pregunta. Si no cumple, el formulario avisa y no deja insertar.
+- **Contador:** `{counter: casos; pad=4}` inserta 0001, 0002… Sube solo al insertar de verdad y se reinicia en Ajustes.
 - **Sitios en pausa:** el botón de la barra pausa Arbsnip en el sitio actual; la lista se edita en Ajustes.
 - **Copia automática:** opcional, en Ajustes. Guarda un archivo por día en Descargas › Arbsnip, solo si hubo cambios. Pide permiso de descargas al activarla.
 - **Tema:** claro, oscuro o como el sistema, en Ajustes.

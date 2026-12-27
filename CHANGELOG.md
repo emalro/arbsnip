@@ -3,6 +3,11 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Sugerencias también para atajos que empiezan con letra (`osee`): desde 2 letras, sin distinguir mayúsculas, y solo si algún atajo empieza así.
+- Carpetas por sitio (🌐 en la carpeta): en esos sitios sus snippets aparecen primero en el buscador y en las sugerencias.
+- Historial: el buscador de la barra muestra los últimos insertados con sus datos y los reinserta con un clic. Se apaga y se borra en Ajustes.
+- Validación en preguntas: `required=sí` y `format=` (número, monto, email, solo números o una cantidad exacta de dígitos). El formulario avisa y no deja insertar.
+- Comando `{counter}`: número que sube con cada inserción, con inicio y ceros adelante. Se ve y se reinicia en Ajustes.
 - Corregido: al poner un enlace sobre texto seleccionado, el texto se borraba y quedaba solo la dirección.
 - Sonido suave al insertar un snippet: una hoja que se apoya (roce de papel y golpecito), corto y a volumen bajo. Si insertás varios seguidos suena como mucho una vez cada 2 segundos. Se apaga en Ajustes › Efectos al insertar.
 - Las carpetas de la lista se pliegan y despliegan (▾/▸ o clic en el nombre); plegadas muestran cuántos snippets tienen y se recuerdan. Al buscar se abren solas.

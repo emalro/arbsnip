@@ -11,7 +11,7 @@ const saveSnippets = () => chrome.storage.local.set({ snippets });
 const flash = t => { $('msg').textContent = t; setTimeout(() => ($('msg').textContent = ''), 2500); };
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 
-let folderOrder = [], dragged = null, draggedId = null;
+let folderOrder = [], folderSites = {}, dragged = null, draggedId = null;
 async function moveSnippet(id, folder) {
   const s = snippets.find(s => s.id === id);
   if (!s || s.folder === folder) return drawList();
@@ -30,6 +30,7 @@ async function renameFolder(from, to) {
   if (snippets.some(s => s.folder === to) && !confirm(`Ya existe la carpeta "${to}". ¿Juntarlas?`)) return drawList();
   for (const s of snippets) if (s.folder === from) s.folder = to;
   if (F.folder.value === from) F.folder.value = to;
+  if (folderSites[from]) { folderSites[to] = [...new Set([...(folderSites[to] || []), ...folderSites[from]])]; delete folderSites[from]; await chrome.storage.local.set({ folderSites }); }
   await saveSnippets();
   await saveOrder([...new Set(Atajo.folderList(snippets, folderOrder.map(n => (n === from ? to : n))))]);
 }
@@ -75,7 +76,22 @@ function folderHeader(name, group, folders, count, open) {
     edit.setAttribute('aria-label', 'Renombrar ' + name);
     edit.onclick = () => editFolder(title, name);
     title.ondblclick = () => editFolder(title, name);
-    title.append(edit);
+    // Carpeta por sitio: en esos sitios, sus snippets aparecen primero en el buscador y las sugerencias.
+    const sites = folderSites[name] || [];
+    const globe = el('button', '🌐');
+    globe.type = 'button';
+    globe.className = sites.length ? 'on' : '';
+    globe.title = sites.length ? `Va primero en: ${sites.join(', ')}` : 'Elegir sitios donde esta carpeta va primero';
+    globe.setAttribute('aria-label', `Sitios de ${name}`);
+    globe.onclick = async () => {
+      const answer = prompt(`Sitios donde "${name}" va primero, separados por coma (ej.: crm.empresa.com, mastercom.com). Vacío para ninguno.`, sites.join(', '));
+      if (answer === null) return;
+      const list = [...new Set(answer.split(/[,\s]+/).map(s => s.trim().replace(/^\w+:\/\//, '').split('/')[0].toLowerCase()).filter(Boolean))];
+      if (list.length) folderSites[name] = list; else delete folderSites[name];
+      await chrome.storage.local.set({ folderSites });
+      drawList();
+    };
+    title.append(globe, edit);
   }
   title.onkeydown = async e => {
     const to = folders[folders.indexOf(name) + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] || 0)];
@@ -458,11 +474,14 @@ async function openDraft() {
   flash('Poné un atajo y guardá');
 }
 
-chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 'folderOrder', 'blocked', 'theme', 'autoBackup']).then(async d => {
+chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 'folderOrder', 'blocked', 'theme', 'autoBackup', 'folderSites', 'keepHistory', 'counters']).then(async d => {
   snippets = d.snippets || EXAMPLES.map(s => ({ ...s, id: crypto.randomUUID() }));
   if (!d.snippets) await saveSnippets();
   tables = d.tables || {};
   folderOrder = d.folderOrder || [];
+  folderSites = d.folderSites || {};
+  $('keephistory').checked = d.keepHistory !== false;
+  drawCounters(d.counters || {});
   $('confetti').checked = d.fx?.confetti ?? true;
   $('anim').checked = d.fx?.anim ?? true;
   $('sound').checked = d.fx?.sound ?? true;
@@ -535,4 +554,26 @@ for (const bar of document.querySelectorAll('.split')) {
     e.preventDefault();
     setWidth(side, widths[side] + (side === 'left' ? step : -step));
   };
+}
+
+// Historial de inserciones (se ve en el buscador de la barra) y contadores.
+$('keephistory').onchange = () => chrome.storage.local.set({ keepHistory: $('keephistory').checked });
+$('clearhistory').onclick = async () => { await chrome.storage.local.remove('history'); flash('Historial borrado'); };
+function drawCounters(counters) {
+  const names = Object.keys(counters).sort();
+  $('counters').replaceChildren(...(names.length ? names.map(name => {
+    const li = document.createElement('li'), reset = document.createElement('button');
+    li.append(Object.assign(document.createElement('span'), { textContent: `${name}: va por ${counters[name]}` }));
+    reset.type = 'button';
+    reset.textContent = 'Reiniciar';
+    reset.onclick = async () => {
+      if (!confirm(`¿Reiniciar el contador "${name}"? El próximo vuelve a empezar desde el inicio.`)) return;
+      const { counters: now = {} } = await chrome.storage.local.get('counters');
+      delete now[name];
+      await chrome.storage.local.set({ counters: now });
+      drawCounters(now);
+    };
+    li.append(reset);
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'Todavía no usaste ningún contador.' })]));
 }

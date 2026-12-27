@@ -67,6 +67,29 @@ const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env
   assert.equal(A.htmlToPlain('<p>Hola <b>Ana</b></p><ul><li>uno</li><li>dos</li></ul>a&amp;b<br>c'), 'Hola Ana\n• uno\n• dos\na&b\nc');
   assert.equal(A.asPlain('**x**', true), 'x');
   assert.equal(A.asPlain('<b>x</b>', 'html'), 'x');
+  assert.equal(A.suggestToken('hola os', ['osee', 'oLink']), 'os');
+  assert.equal(A.suggestToken('hola ol', ['osee', 'oLink']), 'ol'); // sin importar mayúsculas
+  assert.equal(A.suggestToken('hola o', ['osee']), ''); // una letra sola no
+  assert.equal(A.suggestToken('hola casa', ['osee']), ''); // palabra común
+  assert.equal(A.suggestToken('osee', ['osee']), ''); // ya está completo: se expande
+  assert.ok(A.siteMatches('crm.empresa.com', ['empresa.com']) && !A.siteMatches('otraempresa.com', ['empresa.com']));
+  // Validación
+  const need = async (body, values) => (await A.render(body, { values, final: true })).warnings;
+  assert.deepEqual(await need('{formtext: name=cbu; required=sí; format=digits:22}', {}), ['Completá "cbu"']);
+  assert.deepEqual(await need('{formtext: name=cbu; required=sí; format=digits:22}', { cbu: '123' }), ['"cbu" tiene que tener 22 dígitos']);
+  assert.deepEqual(await need('{formtext: name=cbu; format=digits:22}', { cbu: '1234567890123456789012' }), []);
+  assert.deepEqual(await need('{formtext: name=m; format=monto}', { m: '1.250,50' }), []);
+  assert.deepEqual(await need('{formtext: name=m; format=amount}', { m: '12,345' }), ['"m" tiene que ser un monto (ej.: 1.250,50)']);
+  assert.deepEqual(await need('{formtext: name=e; format=email}', { e: 'a@b' }), ['"e" tiene que ser un email']);
+  assert.deepEqual(await need('{formtext: name=x; required=no}', {}), []);
+  // Contador
+  let c = await A.render('Caso {counter: casos; pad=4} / {counter: casos}', { values: {}, final: true });
+  assert.equal(c.parts.map(p => p.v).join(''), 'Caso 0001 / 1');
+  assert.deepEqual(c.counters, { casos: 1 });
+  c = await A.render('{counter: casos}', { values: {}, final: true, counters: { casos: 41 } });
+  assert.equal(c.parts.map(p => p.v).join(''), '42');
+  c = await A.render('{counter: n; start=100}', { values: {}, final: true });
+  assert.equal(c.parts.map(p => p.v).join(''), '100');
   console.log('OK');
 })();
 
