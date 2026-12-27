@@ -318,9 +318,9 @@ $('example').onclick = async () => {
   select(snippets.find(s => s.shortcut === '/envio').id);
 };
 
-const effects = () => ({ confetti: $('confetti').checked, anim: $('anim').checked });
-$('confetti').onchange = $('anim').onchange = () => chrome.storage.local.set({ fx: effects() });
-$('tryfx').onclick = () => celebrate({ ...effects(), text: 'Así se ve' });
+const effects = () => ({ confetti: $('confetti').checked, anim: $('anim').checked, sound: $('sound').checked });
+$('confetti').onchange = $('anim').onchange = $('sound').onchange = () => chrome.storage.local.set({ fx: effects() });
+$('tryfx').onclick = () => celebrate({ ...effects(), force: true, text: 'Así se ve' });
 
 $('export').onclick = () => {
   const a = document.createElement('a');
@@ -465,6 +465,7 @@ chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 
   folderOrder = d.folderOrder || [];
   $('confetti').checked = d.fx?.confetti ?? true;
   $('anim').checked = d.fx?.anim ?? true;
+  $('sound').checked = d.fx?.sound ?? true;
   $('suggest').checked = d.suggest !== false;
   $('blocked').value = (d.blocked || []).join('\n');
   $('theme').value = d.theme || 'auto';
