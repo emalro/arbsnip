@@ -70,7 +70,10 @@ button.chip{background:var(--c);border-color:transparent;color:#fff;text-align:l
 .bbody input,.bbody select,.bbody textarea,.belse input,.belse select{margin-top:2px;padding:5px 8px;font-weight:400}.bbody textarea{font:14px/1.45 system-ui}.bbody .mono{font:13px ui-monospace,monospace}
 .belse input,.belse select{color:var(--text)}
 /* ---- editor: encabezado, barra de formato, comandos ---- */
-#snippets.grid{grid-template-columns:220px minmax(0,1fr) 290px}@media(max-width:1050px){#snippets.grid{grid-template-columns:1fr}}
+#snippets.grid{grid-template-columns:var(--left,220px) 16px minmax(0,1fr) 16px var(--right,290px);column-gap:0}@media(max-width:1050px){#snippets.grid{grid-template-columns:1fr}.split{display:none}}
+.split{align-self:stretch;min-height:200px;cursor:col-resize;position:relative;border-radius:6px;touch-action:none}.split::after{content:'';position:absolute;left:7px;top:0;bottom:0;width:2px;border-radius:2px;background:transparent;transition:background .15s}
+.split:hover::after,.split:focus-visible::after,.split:active::after{background:var(--accent)}.split:focus-visible{outline:none}
+#list h2 .fold{width:22px;padding:0;margin-right:-4px;font-size:12px;opacity:.8}#list h2>span{flex:1;cursor:pointer}#list h2 small{padding:0 7px;border-radius:999px;background:var(--soft);font-size:11px;opacity:1}
 .top{display:grid;grid-template-columns:1.3fr 1.3fr .8fr auto;gap:10px;align-items:end;margin-bottom:10px}@media(max-width:700px){.top{grid-template-columns:1fr}}
 .field{margin:0}.field>span:first-child{font-size:12px;opacity:.7}.inrow{display:flex;gap:6px;align-items:center}.inrow input{flex:1}.inrow button{margin-top:4px;white-space:nowrap;color:var(--accent);border-color:var(--accent)}
 .top .modes{margin:0}.top .modes button{white-space:nowrap}
