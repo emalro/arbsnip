@@ -2,7 +2,32 @@
 (function (root) {
   const COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
   const rand = (a, b) => a + Math.random() * (b - a);
-  function celebrate({ doc = document, confetti = true, anim = true, x = doc.defaultView.innerWidth / 2, y = doc.defaultView.innerHeight / 2, text = 'Insertado' } = {}) {
+  // Sonido al insertar: dos notas suaves y cortas, a volumen bajo. Si insertás varios seguidos
+  // (por ejemplo, probando un snippet), suena como mucho una vez cada 2 segundos.
+  let lastChime = 0;
+  function chime(force) {
+    if (!force && Date.now() - lastChime < 2000) return;
+    lastChime = Date.now();
+    try {
+      const ac = new AudioContext(), t = ac.currentTime, out = ac.createGain();
+      out.gain.value = 0.06;
+      out.connect(ac.destination);
+      for (const [freq, at] of [[784, 0], [1175, 0.08]]) {
+        const osc = ac.createOscillator(), env = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        env.gain.setValueAtTime(0, t + at);
+        env.gain.linearRampToValueAtTime(1, t + at + 0.01);
+        env.gain.exponentialRampToValueAtTime(0.001, t + at + 0.25);
+        osc.connect(env).connect(out);
+        osc.start(t + at);
+        osc.stop(t + at + 0.3);
+      }
+      setTimeout(() => ac.close(), 700);
+    } catch {} // sin audio (o la página lo bloquea): no pasa nada
+  }
+  function celebrate({ doc = document, confetti = true, anim = true, sound = true, force = false, x = doc.defaultView.innerWidth / 2, y = doc.defaultView.innerHeight / 2, text = 'Insertado' } = {}) {
+    if (sound) chime(force);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!confetti && !anim) return;
     const host = document.createElement('atajo-fx');
@@ -34,4 +59,5 @@
     setTimeout(() => host.remove(), 1800);
   }
   root.celebrate = celebrate;
+  root.chime = chime;
 })(globalThis);
