@@ -1,0 +1,32 @@
+name: zip en el release
+# Arma arbsnip-<versión>.zip con la carpeta de la extensión y lo adjunta al release.
+# Corre solo al publicar un release; para uno que ya existe: Actions › zip en el release › Run workflow.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag del release (ej.: v2.3.0)
+        required: true
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Revisar que la versión del manifest coincida con el tag
+        run: |
+          v=$(node -p "require('./arbsnip/manifest.json').version")
+          [ "v$v" = "$TAG" ] || { echo "::error::El manifest dice $v y el tag es $TAG"; exit 1; }
+      - run: node arbsnip/test.js
+      - name: Armar y adjuntar el zip
+        run: |
+          zip -qr "arbsnip-${TAG#v}.zip" arbsnip
+          gh release upload "$TAG" "arbsnip-${TAG#v}.zip" --clobber
