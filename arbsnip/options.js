@@ -45,12 +45,30 @@ function editFolder(title, name) {
   title.replaceChildren(input);
   input.select();
 }
-function folderHeader(name, group, folders) {
+// Carpetas plegadas: se recuerdan en este navegador.
+let folded = new Set();
+try { folded = new Set(JSON.parse(localStorage.getItem('folded') || '[]')); } catch {}
+function fold(name) {
+  if (!folded.delete(name)) folded.add(name);
+  try { localStorage.setItem('folded', JSON.stringify([...folded])); } catch {}
+  drawList();
+  [...document.querySelectorAll('#list .fold')].find(b => b.closest('.folder').dataset.name === name)?.focus();
+}
+function folderHeader(name, group, folders, count, open) {
   const title = el('h2', '');
   title.draggable = true;
   title.tabIndex = 0;
   title.title = 'Arrastrá para ordenar (o Alt + ↑ ↓)';
-  title.append(el('span', '⠿ ' + (name || 'Sin carpeta')));
+  const arrow = el('button', open ? '▾' : '▸');
+  arrow.type = 'button';
+  arrow.className = 'fold';
+  arrow.setAttribute('aria-expanded', open);
+  arrow.setAttribute('aria-label', `${open ? 'Plegar' : 'Desplegar'} ${name || 'Sin carpeta'}`);
+  arrow.onclick = () => fold(name);
+  const label = el('span', '⠿ ' + (name || 'Sin carpeta'));
+  label.onclick = () => fold(name);
+  title.append(arrow, label);
+  if (!open) title.append(el('small', String(count)));
   if (name) {
     const edit = el('button', '✎');
     edit.type = 'button';
@@ -103,8 +121,10 @@ function drawList() {
     group.className = 'folder';
     group.dataset.name = name;
     if (!folders.includes(name)) group.classList.add('spare');
-    group.append(folderHeader(name, group, folders));
-    for (const s of inside) {
+    // Buscando, las carpetas con resultados se abren solas.
+    const open = !folded.has(name) || !!t;
+    group.append(folderHeader(name, group, folders, inside.length, open));
+    for (const s of open ? inside : []) {
       const b = el('button', '');
       b.type = 'button';
       b.setAttribute('aria-current', s.id === current);
@@ -484,3 +504,35 @@ $('autobackup').onchange = async () => {
   await chrome.storage.local.set({ autoBackup: on });
   if (on && await chrome.runtime.sendMessage({ type: 'backup' }).then(r => r?.data)) flash('Copia guardada en Descargas › Arbsnip');
 };
+
+// Columnas de ancho ajustable: se arrastra el separador (o flechas con el foco en él). Doble clic vuelve al ancho original.
+const WIDTH = { left: [220, 160, 420], right: [290, 220, 480] };
+const widths = { left: WIDTH.left[0], right: WIDTH.right[0] };
+try { Object.assign(widths, JSON.parse(localStorage.getItem('widths') || '{}')); } catch {}
+function setWidth(side, px, save = true) {
+  const [, min, max] = WIDTH[side];
+  widths[side] = Math.round(Math.min(max, Math.max(min, px)));
+  $('snippets').style.setProperty('--' + side, widths[side] + 'px');
+  document.querySelector(`.split[data-side=${side}]`).setAttribute('aria-valuenow', widths[side]);
+  if (save) try { localStorage.setItem('widths', JSON.stringify(widths)); } catch {}
+}
+for (const bar of document.querySelectorAll('.split')) {
+  const side = bar.dataset.side;
+  bar.setAttribute('aria-valuemin', WIDTH[side][1]);
+  bar.setAttribute('aria-valuemax', WIDTH[side][2]);
+  setWidth(side, widths[side], false);
+  bar.onpointerdown = e => {
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    const x = e.clientX, start = widths[side];
+    bar.onpointermove = m => setWidth(side, start + (side === 'left' ? m.clientX - x : x - m.clientX));
+    bar.onpointerup = () => (bar.onpointermove = null);
+  };
+  bar.ondblclick = () => setWidth(side, WIDTH[side][0]);
+  bar.onkeydown = e => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    setWidth(side, widths[side] + (side === 'left' ? step : -step));
+  };
+}

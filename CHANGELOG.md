@@ -4,6 +4,8 @@ Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas lín
 
 ## Sin publicar
 - Sonido suave al insertar un snippet: una hoja que se apoya (roce de papel y golpecito), corto y a volumen bajo. Si insertás varios seguidos suena como mucho una vez cada 2 segundos. Se apaga en Ajustes › Efectos al insertar.
+- Las carpetas de la lista se pliegan y despliegan (▾/▸ o clic en el nombre); plegadas muestran cuántos snippets tienen y se recuerdan. Al buscar se abren solas.
+- Las columnas del editor (lista, editor, comandos) cambian de ancho arrastrando el separador o con las flechas; se recuerda, y doble clic vuelve al ancho original.
 - Editor nuevo: nombre, atajo con ▶ Probar y carpeta arriba; ✏️ Editar / 👁 Vista previa; comandos en un panel a la derecha con buscador; Compartir y Eliminar abajo del panel.
 - Barra de formato completa (negrita, cursiva, subrayado, tachado, enlace, imagen, colores, resaltado, alineación, fuente, tamaño, listas, subíndice, superíndice, quitar y copiar formato), tablas, emojis, ✨ Escribir con IA y buscar y reemplazar (Ctrl+F).
 - Los snippets con formato se guardan como HTML y se limpian (sin scripts ni eventos) antes de mostrarlos o insertarlos. Los del formato viejo (`**negrita**`) se pasan a HTML al editarlos.

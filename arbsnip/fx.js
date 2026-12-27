@@ -13,8 +13,8 @@
     src.buffer = noise;
     band.type = 'bandpass';
     band.Q.value = 0.9;
-    band.frequency.setValueAtTime(5200, t);
-    band.frequency.exponentialRampToValueAtTime(1400, t + 0.16);
+    band.frequency.setValueAtTime(2600, t);
+    band.frequency.exponentialRampToValueAtTime(650, t + 0.16);
     swish.gain.setValueAtTime(0, t);
     swish.gain.linearRampToValueAtTime(0.9, t + 0.025);
     swish.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
@@ -22,8 +22,8 @@
     src.start(t);
     // Golpecito: la hoja que queda sobre la pila.
     const thump = ac.createOscillator(), tap = ac.createGain();
-    thump.frequency.setValueAtTime(170, t + 0.14);
-    thump.frequency.exponentialRampToValueAtTime(70, t + 0.22);
+    thump.frequency.setValueAtTime(110, t + 0.14);
+    thump.frequency.exponentialRampToValueAtTime(45, t + 0.22);
     tap.gain.setValueAtTime(0, t + 0.14);
     tap.gain.linearRampToValueAtTime(0.7, t + 0.15);
     tap.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
