@@ -36,7 +36,7 @@
     lastChime = Date.now();
     try {
       const ac = new AudioContext(), out = ac.createGain();
-      out.gain.value = 0.12;
+      out.gain.value = 0.2;
       out.connect(ac.destination);
       paper(ac, out, ac.currentTime);
       setTimeout(() => ac.close(), 700);
