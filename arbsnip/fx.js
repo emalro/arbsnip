@@ -2,27 +2,43 @@
 (function (root) {
   const COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
   const rand = (a, b) => a + Math.random() * (b - a);
-  // Sonido al insertar: dos notas suaves y cortas, a volumen bajo. Si insertás varios seguidos
-  // (por ejemplo, probando un snippet), suena como mucho una vez cada 2 segundos.
+  // Sonido al insertar: una hoja que se apoya (roce de papel + golpecito grave), corto y a volumen bajo.
+  // Si insertás varios seguidos (por ejemplo, probando un snippet), suena como mucho una vez cada 2 segundos.
   let lastChime = 0;
+  function paper(ac, out, t) {
+    // Roce: ruido filtrado que baja de agudo a medio, como una hoja que se desliza.
+    const noise = ac.createBuffer(1, Math.round(ac.sampleRate * 0.25), ac.sampleRate), data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), band = ac.createBiquadFilter(), swish = ac.createGain();
+    src.buffer = noise;
+    band.type = 'bandpass';
+    band.Q.value = 0.9;
+    band.frequency.setValueAtTime(5200, t);
+    band.frequency.exponentialRampToValueAtTime(1400, t + 0.16);
+    swish.gain.setValueAtTime(0, t);
+    swish.gain.linearRampToValueAtTime(0.9, t + 0.025);
+    swish.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(band).connect(swish).connect(out);
+    src.start(t);
+    // Golpecito: la hoja que queda sobre la pila.
+    const thump = ac.createOscillator(), tap = ac.createGain();
+    thump.frequency.setValueAtTime(170, t + 0.14);
+    thump.frequency.exponentialRampToValueAtTime(70, t + 0.22);
+    tap.gain.setValueAtTime(0, t + 0.14);
+    tap.gain.linearRampToValueAtTime(0.7, t + 0.15);
+    tap.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    thump.connect(tap).connect(out);
+    thump.start(t + 0.14);
+    thump.stop(t + 0.26);
+  }
   function chime(force) {
     if (!force && Date.now() - lastChime < 2000) return;
     lastChime = Date.now();
     try {
-      const ac = new AudioContext(), t = ac.currentTime, out = ac.createGain();
-      out.gain.value = 0.06;
+      const ac = new AudioContext(), out = ac.createGain();
+      out.gain.value = 0.12;
       out.connect(ac.destination);
-      for (const [freq, at] of [[784, 0], [1175, 0.08]]) {
-        const osc = ac.createOscillator(), env = ac.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        env.gain.setValueAtTime(0, t + at);
-        env.gain.linearRampToValueAtTime(1, t + at + 0.01);
-        env.gain.exponentialRampToValueAtTime(0.001, t + at + 0.25);
-        osc.connect(env).connect(out);
-        osc.start(t + at);
-        osc.stop(t + at + 0.3);
-      }
+      paper(ac, out, ac.currentTime);
       setTimeout(() => ac.close(), 700);
     } catch {} // sin audio (o la página lo bloquea): no pasa nada
   }
@@ -60,4 +76,5 @@
   }
   root.celebrate = celebrate;
   root.chime = chime;
+  root.paperSound = paper;
 })(globalThis);
