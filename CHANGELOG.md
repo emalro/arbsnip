@@ -3,6 +3,8 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Las carpetas de la lista se pliegan y despliegan (▾/▸ o clic en el nombre); plegadas muestran cuántos snippets tienen y se recuerdan. Al buscar se abren solas.
+- Las columnas del editor (lista, editor, comandos) cambian de ancho arrastrando el separador o con las flechas; se recuerda, y doble clic vuelve al ancho original.
 - Editor nuevo: nombre, atajo con ▶ Probar y carpeta arriba; ✏️ Editar / 👁 Vista previa; comandos en un panel a la derecha con buscador; Compartir y Eliminar abajo del panel.
 - Barra de formato completa (negrita, cursiva, subrayado, tachado, enlace, imagen, colores, resaltado, alineación, fuente, tamaño, listas, subíndice, superíndice, quitar y copiar formato), tablas, emojis, ✨ Escribir con IA y buscar y reemplazar (Ctrl+F).
 - Los snippets con formato se guardan como HTML y se limpian (sin scripts ni eventos) antes de mostrarlos o insertarlos. Los del formato viejo (`**negrita**`) se pasan a HTML al editarlos.
