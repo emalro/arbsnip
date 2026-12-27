@@ -63,7 +63,12 @@ Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botó
 - **Vista interactiva:** los campos se completan dentro del texto, en el editor y en el formulario; las fórmulas se recalculan al escribir. `{error: mensaje}` bloquea la inserción.
 
 ## Editor visual
-Escribí el mensaje y sumá funciones con los botones de la izquierda (clic o arrastrar): aparecen como etiquetas dentro del texto. Tocá una para cambiar sus opciones. **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
+Arriba van el nombre, el atajo (con **▶ Probar**) y la carpeta, y se pasa de **✏️ Editar** a **👁 Vista previa**.
+
+- **Barra de formato:** negrita, cursiva, subrayado, tachado, enlace, imagen, color, resaltado, alineación, fuente, tamaño, listas, subíndice y superíndice, quitar formato, copiar formato, tabla, emojis, **✨ Escribir con IA** y **🔎 buscar y reemplazar**. Un snippet con formato se guarda como HTML (limpio de scripts) y se inserta sin formato en campos de texto simple.
+- **Comandos:** en el panel de la derecha, con buscador. Clic o arrastrar: aparecen como etiquetas dentro del texto; tocá una para cambiar sus opciones. **Fecha de hoy** abre la lista de formatos con un ejemplo de hoy.
+- **Compartir:** descarga el snippet y lo copia; quien lo recibe lo carga en Ajustes › Importar.
+- **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
 
 Pruebas: `node arbsnip/test.js`. En Chrome real: `npm i -D playwright && CHROME=/ruta/a/chrome node e2e.js`.
 

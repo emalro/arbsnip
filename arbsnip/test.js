@@ -61,6 +61,12 @@ const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env
   assert.equal(A.suggestToken('/h', sc), '/h');
   assert.equal(A.suggestToken('casa x', sc), ''); // los atajos con letra no abren sugerencias
   assert.equal(A.suggestToken('a#b', sc), '');
+  // Snippets HTML: el texto del snippet queda tal cual y lo que producen los comandos se escapa.
+  const h = await A.render('<b>Hola</b> {formtext: name=n; default=<i>x</i>} {=upper("<a>")}', { values: {}, final: true, html: true });
+  assert.equal(h.parts.map(p => p.v).join(''), '<b>Hola</b> &lt;i&gt;x&lt;/i&gt; &lt;A&gt;');
+  assert.equal(A.htmlToPlain('<p>Hola <b>Ana</b></p><ul><li>uno</li><li>dos</li></ul>a&amp;b<br>c'), 'Hola Ana\n• uno\n• dos\na&b\nc');
+  assert.equal(A.asPlain('**x**', true), 'x');
+  assert.equal(A.asPlain('<b>x</b>', 'html'), 'x');
   console.log('OK');
 })();
 

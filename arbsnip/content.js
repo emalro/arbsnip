@@ -218,7 +218,7 @@
       const clipboard = bodies.some(b => b.includes('{clipboard')) ? readClipboard() : '';
       const cache = new Map();
       const env = {
-        values: {}, tables: data.tables, snippets: data.snippets, clipboard, site, final: false,
+        values: {}, tables: data.tables, snippets: data.snippets, clipboard, site, final: false, html: snip.rich === 'html',
         fetch: req => { if (!cache.has(req.url)) cache.set(req.url, call({ type: 'fetch', req })); return cache.get(req.url); },
         ai: prompt => call({ type: 'ai', prompt }),
       };
@@ -272,12 +272,12 @@
       const el = active();
       if (docsInput) {
         const clip = new DataTransfer();
-        clip.setData('text/plain', rich ? Atajo.toPlain(buffer) : buffer);
-        if (rich) clip.setData('text/html', Atajo.toHtml(buffer));
+        clip.setData('text/plain', Atajo.asPlain(buffer, rich));
+        if (rich) clip.setData('text/html', formView.sanitize(Atajo.asHtml(buffer, rich)));
         el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clip, bubbles: true, cancelable: true }));
-      } else if (rich && el?.isContentEditable) document.execCommand('insertHTML', false, Atajo.toHtml(buffer));
-      else document.execCommand('insertText', false, rich ? Atajo.toPlain(buffer) : buffer);
-      if (cursorAt !== null) moveBack(buffer.length - cursorAt);
+      } else if (rich && el?.isContentEditable) document.execCommand('insertHTML', false, formView.sanitize(Atajo.asHtml(buffer, rich)));
+      else document.execCommand('insertText', false, Atajo.asPlain(buffer, rich));
+      if (cursorAt !== null) moveBack(Atajo.asPlain(buffer.slice(cursorAt), rich).length);
       buffer = ''; cursorAt = null;
     };
     for (const p of parts) {
@@ -362,7 +362,7 @@
         try {
           const out = await Atajo.render(snip.body, { ...env, inline: true });
           if (mine !== version) return;
-          view(out, { rich: snip.rich ? Atajo.toHtml : null });
+          view(out, { rich: snip.rich ? t => formView.sanitize(Atajo.asHtml(t, snip.rich)) : null });
           warning.textContent = out.warnings.filter(w => !out.parts.some(p => p.type === 'error' && p.v === w)).map(w => '⚠ ' + w).join('\n');
           ok.disabled = out.warnings.length > 0;
         } catch (e) {

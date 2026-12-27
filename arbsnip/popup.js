@@ -10,11 +10,11 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables']).then(({ snippets
     // Sin campo donde insertar (o una página donde el navegador bloquea extensiones): se copia.
     try {
       const call = msg => chrome.runtime.sendMessage(msg).then(r => { if (r.error) throw Error(r.error); return r.data; });
-      const out = await Atajo.render(s.body, { values: {}, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true,
+      const out = await Atajo.render(s.body, { values: {}, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true, html: s.rich === 'html',
         site: () => '', fetch: req => call({ type: 'fetch', req }), ai: prompt => call({ type: 'ai', prompt }) });
       if (out.warnings.length) throw Error(out.warnings.join('\n'));
       const text = out.parts.filter(p => p.type === 'text').map(p => p.v).join('');
-      await navigator.clipboard.writeText(s.rich ? Atajo.toPlain(text) : text);
+      await navigator.clipboard.writeText(Atajo.asPlain(text, s.rich));
       notice.textContent = '📋 Copiado. Pegalo con Ctrl+V (los campos del formulario quedaron con su valor inicial).';
     } catch (e) {
       notice.textContent = '⚠ ' + e.message;
