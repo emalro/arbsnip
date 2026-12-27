@@ -53,9 +53,11 @@
       popup(b, el('b', {}, title), input, el('button', { type: 'button', className: 'primary', onclick: go }, 'Listo'));
     }
     function link(b) {
+      // Se mira ahora: al abrir la ventanita, la selección pasa a su campo y ya no se ve el texto elegido.
+      const sel = getSelection(), onText = canvas.contains(sel.anchorNode) && !sel.isCollapsed;
       urlPrompt(b, 'Enlace', 'https://…', url => {
         if (!/^(https?:\/\/|mailto:)/i.test(url)) url = 'https://' + url;
-        if (getSelection().isCollapsed) exec('insertHTML', `<a href="${Atajo.escapeHtml(url)}">${Atajo.escapeHtml(url)}</a>`); else exec('createLink', url);
+        if (!onText) exec('insertHTML', `<a href="${Atajo.escapeHtml(url)}">${Atajo.escapeHtml(url)}</a>`); else exec('createLink', url);
       });
     }
     function image(b) {
