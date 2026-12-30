@@ -358,11 +358,11 @@
       root.innerHTML = `<style>${formView.CSS}
         dialog{width:min(540px,92vw);max-height:85vh;border:0;border-radius:18px;padding:0;font:14px system-ui;background:#fff;color:#1e1b33;box-shadow:0 24px 70px #1e1b4b55;overflow:auto;animation:in .22s cubic-bezier(.2,.9,.3,1.3)}
         @keyframes in{from{opacity:0;transform:translateY(14px) scale(.95)}} @media(prefers-reduced-motion:reduce){dialog{animation:none}}
-        dialog::backdrop{background:#1e1b4b66;backdrop-filter:blur(3px)} p{color:#e11d48;margin:0 20px 12px;white-space:pre-wrap} p:empty{display:none} h3{margin:0;padding:16px 20px;font-size:16px;color:#fff;background:linear-gradient(135deg,#6366f1,#a855f7,#ec4899)}
+        dialog::backdrop{background:#1e1b4b66;backdrop-filter:blur(3px)} p{color:#e11d48;margin:0 20px 12px;white-space:pre-wrap} p:empty{display:none} h3{margin:0;padding:18px 20px 6px;font-size:16px;font-weight:600}
         form>div{padding:14px 20px;max-height:52vh;overflow:auto}
         :focus-visible{outline:2px solid #6366f1;outline-offset:1px}
         footer{text-align:right;padding:0 20px 18px} button{padding:9px 18px;border:0;border-radius:10px;font:600 13px system-ui;cursor:pointer;margin-left:8px;background:#eeedf8;color:#1e1b33}
-        button:disabled{opacity:.45;cursor:not-allowed}[value=ok]{background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff}
+        button:disabled{opacity:.45;cursor:not-allowed}[value=ok]{background:#5b50e6;color:#fff}
         dialog{color-scheme:light dark}
         @media(prefers-color-scheme:dark){dialog{background:#1b1a2e;color:#eceafc;box-shadow:0 24px 70px #000a} dialog::backdrop{background:#0008}
         button{background:#2b2945;color:#eceafc}}

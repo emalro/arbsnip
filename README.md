@@ -67,13 +67,13 @@ Para actualizar: reemplazá el contenido de la carpeta instalada, tocá el botó
 - **Vista interactiva:** los campos se completan dentro del texto, en el editor y en el formulario; las fórmulas se recalculan al escribir. `{error: mensaje}` bloquea la inserción.
 
 ## Editor visual
-Arriba van el nombre, el atajo (con **▶ Probar**) y la carpeta, y se pasa de **✏️ Editar** a **👁 Vista previa**.
+**Nuevo** está arriba de la lista. En el editor, el nombre es el título; abajo van el atajo y la carpeta. A la derecha: **Editar / Vista previa**, **Probar**, **Guardar** y **⋯** (Compartir y Eliminar).
 
 - **Barra de formato:** negrita, cursiva, subrayado, tachado, enlace, imagen, color, resaltado, alineación, fuente, tamaño, listas, subíndice y superíndice, quitar formato, copiar formato, tabla, emojis, **✨ Escribir con IA** y **🔎 buscar y reemplazar**. Un snippet con formato se guarda como HTML (limpio de scripts) y se inserta sin formato en campos de texto simple.
 - **Comandos:** en el panel de la derecha, con buscador. Clic o arrastrar: aparecen como etiquetas dentro del texto; tocá una para cambiar sus opciones. **Fecha de hoy** abre la lista de formatos con un ejemplo de hoy.
-- **Compartir:** descarga el snippet y lo copia; quien lo recibe lo carga en Ajustes › Importar.
-- **</> Código** muestra la sintaxis; los dos modos editan el mismo snippet.
+- **Compartir** (en ⋯): descarga el snippet y lo copia; quien lo recibe lo carga en Ajustes › Importar.
+- La barra muestra lo más usado; **Más formato** abre el resto. **Código** muestra la sintaxis; los dos modos editan el mismo snippet.
 
-Pruebas: `node arbsnip/test.js`. En Chrome real: `npm i -D playwright && CHROME=/ruta/a/chrome node e2e.js`.
+Pruebas: `node arbsnip/test.js`. En Chrome real: `npm i -D playwright && CHROME=/ruta/a/chrome node e2e.js`, y `node ui-test.js dark` (o `light`) para revisar que la pantalla conserve todas sus funciones.
 
 Cada PR tiene que anotar su cambio en [CHANGELOG.md](CHANGELOG.md).

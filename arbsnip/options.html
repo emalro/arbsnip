@@ -5,16 +5,22 @@
 <div id="perm" class="card banner" role="alert" hidden><b>Falta un permiso.</b> Firefox pide tu autorización para que Arbsnip funcione en las páginas que visitás. <button id="permbtn" class="primary">Permitir en todas las páginas</button></div>
 
 <main id="snippets" class="tab grid">
-<aside class="card"><input id="search" placeholder="🔍 Buscar" aria-label="Buscar"><div id="list"></div></aside>
+<aside class="col"><div class="colhead"><h2>Snippets</h2><button type="button" id="new"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nuevo</button></div><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" placeholder="Buscar" aria-label="Buscar snippets"></label><div id="list"></div></aside>
 <div class="split" data-side="left" role="separator" aria-orientation="vertical" aria-label="Ancho de la lista de snippets" tabindex="0" title="Arrastrá para cambiar el ancho (doble clic: original)"></div>
-<form id="editor" class="card">
+<form id="editor">
 <div class="top">
-<label class="field"><span>Nombre</span><input name="name" required placeholder="Saludo a clientes"></label>
-<label class="field"><span>Atajo (lo que escribís)</span><span class="inrow"><input name="shortcut" placeholder="/hola"><button type="button" id="run" title="Probar el snippet en la vista previa">▶ Probar</button></span></label>
-<label class="field slim"><span>Carpeta</span><input name="folder" placeholder="opcional"></label>
-<span class="modes" role="group" aria-label="Vista"><button type="button" id="v-edit">✏️ Editar</button><button type="button" id="v-preview">👁 Vista previa</button></span>
+<div class="ident">
+<label class="title"><span>Nombre</span><input name="name" required placeholder="Saludo a clientes"></label>
+<div class="meta"><label>Atajo<input name="shortcut" placeholder="/hola" class="mono"></label><label>Carpeta<input name="folder" placeholder="opcional"></label><span id="msg" role="status"></span></div>
 </div>
-<div class="bar"><button type="button" id="new">+ Nuevo</button><button class="primary">Guardar</button><span id="msg" role="status"></span></div>
+<div class="acts">
+<span class="modes" role="group" aria-label="Vista"><button type="button" id="v-edit">Editar</button><button type="button" id="v-preview">Vista previa</button></span>
+<button type="button" id="run" title="Inserta el snippet en el campo de prueba de la vista previa">Probar</button>
+<button class="primary">Guardar</button>
+<button type="button" id="moreacts" popovertarget="moremenu" aria-label="Más acciones: compartir, eliminar" title="Más acciones"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+<div id="moremenu" popover class="menu"><button type="button" id="share">Compartir snippet</button><button type="button" id="delete" class="danger">Eliminar snippet</button></div>
+</div>
+</div>
 <div id="editpane">
 <div id="toolbar" role="toolbar" aria-label="Formato del texto"></div>
 <div id="findbar" class="findbar" hidden><input id="findq" placeholder="Buscar" aria-label="Buscar en el texto"><input id="findr" placeholder="Reemplazar por" aria-label="Reemplazar por">
@@ -30,15 +36,14 @@
 </div>
 </form>
 <div class="split" data-side="right" role="separator" aria-orientation="vertical" aria-label="Ancho del panel de comandos" tabindex="0" title="Arrastrá para cambiar el ancho (doble clic: original)"></div>
-<aside class="card cmdpanel"><input id="cmdsearch" type="search" placeholder="🔍 Buscar comandos" aria-label="Buscar comandos"><div id="palette" aria-label="Comandos"></div>
-<div class="panelfoot"><button type="button" id="share" title="Copia el snippet para pasárselo a alguien">🔗 Compartir</button><button type="button" id="delete" class="danger">🗑 Eliminar</button></div></aside>
+<aside class="col cmdpanel"><h2>Comandos</h2><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdsearch" type="search" placeholder="Buscar comandos" aria-label="Buscar comandos"></label><div id="palette" aria-label="Comandos"></div></aside>
 </main>
 
 <main id="guide" class="tab" hidden>
-<div class="card intro"><h2>Cómo funciona</h2><ol><li>Tocá <b>+ Nuevo</b> y ponele un nombre. El atajo se sugiere solo (por ejemplo <code>/hola</code>).</li><li>Escribí tu mensaje como en cualquier cuadro de texto.</li><li>Dale formato con la barra de arriba del texto (negrita, colores, listas, tablas, emojis…).</li><li>Sumá comandos desde el panel de la derecha: un clic los pone donde está el cursor, o arrastralos. El buscador de arriba del panel los filtra.</li><li>Tocá <b>Guardar</b>. Después escribí el atajo en cualquier campo de texto.</li><li>Si tiene preguntas, completalas y apretá <kbd>Enter</kbd> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd> en respuestas largas).</li></ol>
+<div class="card intro"><h2>Cómo funciona</h2><ol><li>Tocá <b>Nuevo</b> (arriba de la lista) y ponele un nombre. El atajo se sugiere solo (por ejemplo <code>/hola</code>).</li><li>Escribí tu mensaje como en cualquier cuadro de texto.</li><li>Dale formato con la barra de arriba del texto (negrita, colores, listas, tablas, emojis…).</li><li>Sumá comandos desde el panel de la derecha: un clic los pone donde está el cursor, o arrastralos. El buscador de arriba del panel los filtra.</li><li>Tocá <b>Guardar</b>. Después escribí el atajo en cualquier campo de texto.</li><li>Si tiene preguntas, completalas y apretá <kbd>Enter</kbd> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd> en respuestas largas).</li></ol>
 <p><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> abre el buscador. No funciona en páginas internas del navegador.</p></div>
-<div class="card intro"><h2>🧩 Modo Visual</h2><p>Cada función es una etiqueta dentro del texto, como <span class="tag b-form">✏️ cliente</span>.</p>
-<ul><li><b>Tocala</b> para cambiar sus opciones o quitarla.</li><li><b>Arrastrala</b> para moverla.</li><li>Las que abren y cierran (<span class="tag b-logic">🔀 Si</span> … <span class="tag b-logic">fin si</span>) envuelven lo que quede en el medio. Si seleccionás texto antes de agregarla, queda adentro.</li><li><b>👁 Vista previa</b> muestra el resultado, y <b>▶ Probar</b> lo ejecuta en el campo de prueba.</li></ul>
+<div class="card intro"><h2>🧩 Modo Visual</h2><p>Cada función es una etiqueta dentro del texto, como <span class="tag b-form">cliente</span>.</p>
+<ul><li><b>Tocala</b> para cambiar sus opciones o quitarla.</li><li><b>Arrastrala</b> para moverla.</li><li>Las que abren y cierran (<span class="tag b-logic">Si</span> … <span class="tag b-logic">fin si</span>) envuelven lo que quede en el medio. Si seleccionás texto antes de agregarla, queda adentro.</li><li><b>👁 Vista previa</b> muestra el resultado, y <b>▶ Probar</b> lo ejecuta en el campo de prueba.</li></ul>
 <p><b>Formato:</b> si usás la barra, el snippet se guarda con formato. En editores que lo aceptan (Gmail, Docs) se inserta tal cual; en campos de texto simple, sin formato. <b>✨ Escribir con IA</b> redacta el texto con tu clave de Ajustes › IA, y <b>🔎</b> (o <kbd>Ctrl</kbd>+<kbd>F</kbd>) busca y reemplaza.</p></div>
 <div class="card intro"><h2>&lt;/&gt; Modo Código</h2><p>Es el mismo snippet escrito como texto: cada etiqueta es un comando entre llaves, como <code>{formtext: name=cliente}</code>. Podés pasar de un modo al otro cuando quieras. Sirve para fórmulas avanzadas y para las funciones que no están en la paleta.</p>
 <p>Para escribir una llave literal usá <code>\{</code> (en Visual se hace solo).</p>

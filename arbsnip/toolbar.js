@@ -7,6 +7,20 @@
   const FONTS = [['', 'Fuente'], ['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Tahoma', 'Tahoma'], ['Verdana', 'Verdana'], ['Times New Roman', 'Times'], ['Courier New', 'Courier']];
   const SIZES = [['', 'Tamaño'], ['2', 'Chica'], ['3', 'Normal'], ['4', 'Grande'], ['5', 'Muy grande'], ['6', 'Enorme']];
   const ALIGN = [['', 'Alinear'], ['justifyLeft', '⇤ Izquierda'], ['justifyCenter', '↔ Centro'], ['justifyRight', '⇥ Derecha'], ['justifyFull', '☰ Justificado']];
+  // Íconos de trazo (sin emojis), con el color del texto.
+  const PATHS = {
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+    ul: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    brush: '<path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 20h4"/>',
+    eraser: '<path d="M7 20h10M5 15l8-8 5 5-6 6H8z"/>',
+    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+  };
+  const icon = name => Object.assign(document.createElement('span'), { className: 'ticon', innerHTML: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>` });
   const TOGGLES = ['bold', 'italic', 'underline', 'strikeThrough', 'insertOrderedList', 'insertUnorderedList', 'subscript', 'superscript'];
 
   function el(tag, props = {}, ...children) {
@@ -120,21 +134,29 @@
       if (p.fontName) blocks.exec('fontName', p.fontName.replace(/"/g, ''));
     });
 
-    const code = button('</> Código', 'Ver y editar el código del snippet', () => onCode(), { className: 'tcode' });
-    const paintButton = button('🖌', 'Copiar formato: seleccioná el texto con el estilo, tocá acá y después seleccioná a dónde aplicarlo', e => paint(e.currentTarget));
-    const formatting = [
-      toggle('bold', el('b', {}, 'B'), 'Negrita (Ctrl+B)'), toggle('italic', el('i', {}, 'I'), 'Cursiva (Ctrl+I)'), toggle('underline', el('u', {}, 'U'), 'Subrayado (Ctrl+U)'), toggle('strikeThrough', el('s', {}, 'S'), 'Tachado'), sep(),
-      button('🔗', 'Enlace', e => link(e.currentTarget)), button('🖼', 'Imagen', e => image(e.currentTarget)), sep(),
-      button(el('span', { className: 'tcolor' }, 'A'), 'Color del texto', e => colors(e.currentTarget, 'foreColor', COLORS, 'Color del texto')),
+    const code = button('Código', 'Ver y editar el código del snippet', () => onCode(), { className: 'tcode' });
+    const paintButton = button(icon('brush'), 'Copiar formato: seleccioná el texto con el estilo, tocá acá y después seleccioná a dónde aplicarlo', e => paint(e.currentTarget));
+    // Fila principal: lo más usado. El resto, en "Más formato" (misma barra, segunda fila).
+    const extra = el('div', { className: 'textra', hidden: true, role: 'group', ariaLabel: 'Más formato' },
+      toggle('strikeThrough', el('s', {}, 'S'), 'Tachado'), button(icon('image'), 'Imagen', e => image(e.currentTarget)),
       button(el('span', { className: 'tmark' }, 'A'), 'Resaltar', e => colors(e.currentTarget, 'hiliteColor', MARKS, 'Resaltado')), sep(),
       choose(ALIGN, 'Alineación', v => exec(v)), choose(FONTS, 'Fuente', v => exec('fontName', v)), choose(SIZES, 'Tamaño', v => exec('fontSize', v)), sep(),
-      toggle('insertOrderedList', '1.', 'Lista numerada'), toggle('insertUnorderedList', '•', 'Lista con viñetas'), sep(),
       toggle('subscript', el('span', {}, 'x', el('sub', {}, '2')), 'Subíndice'), toggle('superscript', el('span', {}, 'x', el('sup', {}, '2')), 'Superíndice'), sep(),
-      button('⌫', 'Quitar formato', () => exec('removeFormat')), paintButton, sep(),
-      button('▦', 'Tabla', e => table(e.currentTarget)), button('😊', 'Emoji', e => emoji(e.currentTarget)), sep(),
-      button('✨ Escribir con IA', 'Generar texto con IA', e => write(e.currentTarget)), button('🔎', 'Buscar y reemplazar (Ctrl+F)', () => openFind()),
+      button(icon('eraser'), 'Quitar formato', () => exec('removeFormat')), paintButton, sep(),
+      button(icon('smile'), 'Emoji', e => emoji(e.currentTarget)), button(icon('search'), 'Buscar y reemplazar (Ctrl+F)', () => openFind()));
+    const more = button(el('span', {}, 'Más formato', icon('chevron')), 'Más formato', () => {
+      extra.hidden = !extra.hidden;
+      more.setAttribute('aria-expanded', String(!extra.hidden));
+    }, { className: 'tmore' });
+    more.setAttribute('aria-expanded', 'false');
+    const formatting = [
+      toggle('bold', el('b', {}, 'B'), 'Negrita (Ctrl+B)'), toggle('italic', el('i', {}, 'I'), 'Cursiva (Ctrl+I)'), toggle('underline', el('u', {}, 'U'), 'Subrayado (Ctrl+U)'),
+      button(icon('link'), 'Enlace', e => link(e.currentTarget)),
+      button(el('span', { className: 'tcolor' }, 'A'), 'Color del texto', e => colors(e.currentTarget, 'foreColor', COLORS, 'Color del texto')), sep(),
+      toggle('insertUnorderedList', icon('ul'), 'Lista con viñetas'), toggle('insertOrderedList', '1.', 'Lista numerada'), button(icon('table'), 'Tabla', e => table(e.currentTarget)), sep(),
+      more, button(el('span', {}, icon('sparkle'), 'Escribir con IA'), 'Generar texto con IA', e => write(e.currentTarget), { className: 'tai' }),
     ];
-    box.append(...formatting, el('span', { className: 'tgrow' }), code);
+    box.append(...formatting, el('span', { className: 'tgrow' }), code, extra);
 
     document.addEventListener('selectionchange', () => {
       if (!canvas.contains(getSelection().anchorNode)) return;
@@ -180,9 +202,9 @@
       // En modo Código la barra de formato no aplica: queda solo el botón para volver.
       codeMode(on) {
         code.setAttribute('aria-pressed', String(on));
-        code.textContent = on ? '🧩 Volver al editor' : '</> Código';
-        for (const n of box.children) if (n !== code && n.tagName !== 'SPAN') n.disabled = on;
-        if (on) { findbar.hidden = true; closePop(); }
+        code.textContent = on ? 'Volver al editor' : 'Código';
+        for (const n of box.querySelectorAll('button, select')) if (n !== code) n.disabled = on;
+        if (on) { findbar.hidden = true; extra.hidden = true; more.setAttribute('aria-expanded', 'false'); closePop(); }
       },
     };
   }

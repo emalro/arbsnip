@@ -55,34 +55,39 @@ function fold(name) {
   drawList();
   [...document.querySelectorAll('#list .fold')].find(b => b.closest('.folder').dataset.name === name)?.focus();
 }
+// Íconos fijos de la lista (trazos, sin emojis).
+const ICON = {
+  chevron: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  globe: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  pencil: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+};
+let foldTimer;
+const iconButton = (svg, label) => { const b = el('button', ''); b.type = 'button'; b.innerHTML = svg; b.setAttribute('aria-label', label); b.title = label; return b; };
 function folderHeader(name, group, folders, count, open) {
   const title = el('h2', '');
   title.draggable = true;
   title.tabIndex = 0;
   title.title = 'Arrastrá para ordenar (o Alt + ↑ ↓)';
-  const arrow = el('button', open ? '▾' : '▸');
-  arrow.type = 'button';
+  const arrow = iconButton(ICON.chevron, `${open ? 'Plegar' : 'Desplegar'} ${name || 'Sin carpeta'}`);
   arrow.className = 'fold';
   arrow.setAttribute('aria-expanded', open);
-  arrow.setAttribute('aria-label', `${open ? 'Plegar' : 'Desplegar'} ${name || 'Sin carpeta'}`);
   arrow.onclick = () => fold(name);
-  const label = el('span', '⠿ ' + (name || 'Sin carpeta'));
-  label.onclick = () => fold(name);
+  const label = el('span', name || 'Sin carpeta');
+  // Un clic pliega; esperamos un instante por si es un doble clic (que renombra).
+  label.onclick = e => { if (e.detail === 1) foldTimer = setTimeout(() => fold(name), 250); };
   title.append(arrow, label);
-  if (!open) title.append(el('small', String(count)));
+  // A la derecha: el sitio de la carpeta, o cuántos snippets tiene.
+  const sites = folderSites[name] || [];
+  title.append(el('small', sites.length ? sites.join(', ') : String(count)));
   if (name) {
-    const edit = el('button', '✎');
-    edit.type = 'button';
-    edit.setAttribute('aria-label', 'Renombrar ' + name);
+    const edit = iconButton(ICON.pencil, 'Renombrar ' + name);
+    edit.className = 'hover';
     edit.onclick = () => editFolder(title, name);
-    title.ondblclick = () => editFolder(title, name);
+    title.ondblclick = () => { clearTimeout(foldTimer); editFolder(title, name); };
     // Carpeta por sitio: en esos sitios, sus snippets aparecen primero en el buscador y las sugerencias.
-    const sites = folderSites[name] || [];
-    const globe = el('button', '🌐');
-    globe.type = 'button';
-    globe.className = sites.length ? 'on' : '';
+    const globe = iconButton(ICON.globe, `Sitios de ${name}`);
+    globe.className = 'hover';
     globe.title = sites.length ? `Va primero en: ${sites.join(', ')}` : 'Elegir sitios donde esta carpeta va primero';
-    globe.setAttribute('aria-label', `Sitios de ${name}`);
     globe.onclick = async () => {
       const answer = prompt(`Sitios donde "${name}" va primero, separados por coma (ej.: crm.empresa.com, mastercom.com). Vacío para ninguno.`, sites.join(', '));
       if (answer === null) return;
@@ -494,7 +499,8 @@ chrome.storage.local.get(['snippets', 'tables', 'stats', 'ai', 'fx', 'suggest', 
   $('model').value = d.ai?.model || '';
   const all = Object.values(d.stats || {});
   const uses = all.reduce((n, s) => n + s.uses, 0), saved = all.reduce((n, s) => n + s.saved, 0);
-  $('stats').textContent = `${uses} usos · ${saved} caracteres ahorrados (~${Math.round(saved / 200)} min)`;
+  // En cero no dice nada: no se muestra.
+  $('stats').textContent = uses ? `${uses} usos · ${saved} caracteres ahorrados (~${Math.round(saved / 200)} min)` : '';
   drawTables();
   select(snippets[0]?.id || null);
   if (location.hash === '#draft') await openDraft();
@@ -525,7 +531,7 @@ $('autobackup').onchange = async () => {
 };
 
 // Columnas de ancho ajustable: se arrastra el separador (o flechas con el foco en él). Doble clic vuelve al ancho original.
-const WIDTH = { left: [220, 160, 420], right: [290, 220, 480] };
+const WIDTH = { left: [268, 180, 440], right: [288, 220, 480] };
 const widths = { left: WIDTH.left[0], right: WIDTH.right[0] };
 try { Object.assign(widths, JSON.parse(localStorage.getItem('widths') || '{}')); } catch {}
 function setWidth(side, px, save = true) {
@@ -577,3 +583,12 @@ function drawCounters(counters) {
     return li;
   }) : [Object.assign(document.createElement('li'), { textContent: 'Todavía no usaste ningún contador.' })]));
 }
+
+// Menú ⋯ (Compartir, Eliminar): se abre junto a su botón y se cierra al elegir.
+$('moremenu').addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  const r = $('moreacts').getBoundingClientRect(), m = $('moremenu');
+  m.style.top = r.bottom + 6 + 'px';
+  m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+});
+$('moremenu').addEventListener('click', e => { if (e.target.closest('button')) $('moremenu').hidePopover(); });

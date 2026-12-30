@@ -65,7 +65,7 @@
         { transform: `translate(${dx * 1.3}px,${dy + rand(160, 320)}px) rotate(${spin}deg)`, opacity: 0 },
       ], { duration: rand(1100, 1700) });
     }
-    if (anim) add('left:50%;bottom:28px;padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff;font:600 14px system-ui;box-shadow:0 8px 28px #0004;white-space:nowrap', [
+    if (anim) add('left:50%;bottom:28px;padding:10px 18px;border-radius:999px;background:#5b50e6;color:#fff;font:600 14px system-ui;box-shadow:0 8px 28px #0004;white-space:nowrap', [
       { transform: 'translate(-50%,20px) scale(.8)', opacity: 0 },
       { transform: 'translate(-50%,0) scale(1.05)', opacity: 1, offset: 0.15 },
       { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.8 },

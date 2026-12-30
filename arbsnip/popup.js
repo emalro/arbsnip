@@ -69,7 +69,7 @@ chrome.storage.local.get(['blocked', 'theme']).then(async ({ blocked = [], theme
   try { site = /^https?:$/.test(new URL(tab.url).protocol) && new URL(tab.url).hostname; } catch {}
   if (!site) return;
   const button = document.getElementById('site');
-  const draw = () => { button.textContent = blocked.includes(site) ? `▶ Reactivar en ${site}` : `⏸ Pausar en ${site}`; };
+  const draw = () => { button.textContent = blocked.includes(site) ? `Reactivar en ${site}` : `Pausar en ${site}`; };
   button.hidden = false;
   draw();
   button.onclick = async () => {
