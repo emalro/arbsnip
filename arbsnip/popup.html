@@ -1,12 +1,15 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
-<style>body{width:340px}header{padding:10px 14px}main{padding:12px}ul{list-style:none;padding:0;margin:10px 0;max-height:340px;overflow:auto}
-li button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border-color:transparent;margin-bottom:2px}li button:hover,li button:focus{background:var(--soft);transform:none}#edit,#site{width:100%}li.group{margin:10px 4px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.6}li.group:first-child{margin-top:2px}li small{display:block;font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#site{margin-bottom:8px}</style>
-<header><img src="icon48.png" alt="" width="24" height="24"><h1>Arbsnip</h1></header>
+<style>body{width:360px;background:var(--bg)}main{padding:14px;display:flex;flex-direction:column;gap:10px}ul{list-style:none;padding:0;margin:0;max-height:380px;overflow:auto}
+.search{display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px solid var(--accent);border-radius:10px;background:var(--card);color:var(--muted)}.search input{margin:0;padding:10px 0;border:0;background:transparent}.search input:focus{outline:none}.search kbd{background:none;padding:0;white-space:nowrap;font-size:11px;color:var(--muted)}
+li button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:36px;padding:7px 10px;text-align:left;border:0;border-radius:8px;background:transparent}li button:hover,li button:focus{background:var(--soft)}
+li button code{flex:none;padding:0;background:none;color:var(--muted);font-family:ui-monospace,monospace}li button>span{min-width:0}
+li.group{margin:10px 6px 4px;font-size:12px;font-weight:500;color:var(--muted)}li.group:first-child{margin-top:0}li small{display:block;font-size:12px;color:var(--muted);opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notice:empty{display:none}#notice{margin:0;font-size:13px}footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+#list li button{padding:7px 10px}#edit{border:0;background:transparent;color:var(--accent);font-weight:500}#site{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>
 <main>
-<input id="q" placeholder="🔍 Buscar (Enter inserta el primero)" autofocus aria-label="Buscar snippet">
+<label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Buscar un snippet" autofocus aria-label="Buscar snippet"><kbd>Enter inserta</kbd></label>
 <p id="notice" role="status"></p>
 <ul id="list"></ul>
-<button id="site" hidden></button>
-<button id="edit" class="primary">Administrar snippets y ver la guía</button>
+<footer><button id="site" hidden></button><button id="edit">Abrir editor</button></footer>
 </main>
 <script src="engine.js"></script><script src="popup.js"></script>

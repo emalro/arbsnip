@@ -139,7 +139,7 @@
 
   // Texto corto que muestra cada etiqueta.
   function summary(cmd, src) {
-    const [icon, title] = LOOK[cmd] || ['⚙️', cmd];
+    const [, title] = LOOK[cmd] || ['', cmd];
     const e = exprOf(src);
     let detail = '';
     if (cmd === 'if' || cmd === 'elseif') { const c = condition.read(e); detail = c ? `${c.field} ${OPS.find(o => o[0] === c.op)[1]} ${c.value || '…'}` : e; }
@@ -147,7 +147,7 @@
     else if (cmd === 'repeat') detail = /^\d+$/.test(e) ? `${e} veces` : e;
     else if (!/^(end|else|note|clipboard|cursor|run|url)/.test(cmd)) { const a = readArgs(src); detail = a.set.name || a.pos[0] || a.set.selector || ''; }
     const label = cmd === '=' || (detail && /^form/.test(cmd)) ? detail : detail ? `${title}: ${detail}` : title;
-    return `${icon} ${label.length > 40 ? label.slice(0, 39) + '…' : label}`.trim();
+    return (label.length > 40 ? label.slice(0, 39) + '…' : label).trim(); // el tipo lo dice el color de la etiqueta
   }
 
   function editor({ palette, canvas, onChange, snippets }) {
@@ -319,7 +319,7 @@
       for (const [label, help, code] of items) {
         const [icon, ...words] = label.split(' ');
         const button = el('button', { type: 'button', className: `cmd b-${kind}`, title: 'Clic para agregar, o arrastrá', draggable: true },
-          el('span', { className: 'cicon', textContent: icon }), el('span', {}, el('b', { textContent: words.join(' ') }), el('small', { textContent: help })));
+          el('span', { className: 'cdot', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: words.join(' ') }), el('small', { textContent: help })));
         button.dataset.find = `${label} ${help} ${code}`.toLowerCase();
         button.onclick = () => (code.startsWith('{time:') ? dateMenu(button) : insert(code, current()));
         button.ondragstart = e => startDrag(e, { code });
@@ -350,8 +350,8 @@
       const node = { cmd, src: chip.dataset.src };
       const repeatsField = cmd === '=' && names().includes(unref(exprOf(node.src)));
       const body = el('div', { className: 'bbody' }, ...controls(node, repeatsField));
-      const [icon, title, kind] = LOOK[cmd] || ['⚙️', cmd, 'web'];
-      pop = el('div', { className: `pop b-${kind || 'web'}` }, el('div', { className: 'bhead' }, el('span', { textContent: `${icon} ${repeatsField ? 'Repetir respuesta' : title}` }),
+      const [, title, kind] = LOOK[cmd] || ['', cmd, 'web'];
+      pop = el('div', { className: `pop b-${kind || 'web'}` }, el('div', { className: 'bhead' }, el('span', { className: 'cdot', ariaHidden: 'true' }), el('span', { textContent: repeatsField ? 'Repetir respuesta' : title }),
         el('button', { type: 'button', textContent: '✕', ariaLabel: 'Cerrar', onclick: close })), body);
       // Cada cambio de un control actualiza node.src; acá se vuelca a la etiqueta.
       const apply = () => { if (node.src !== chip.dataset.src) { paintChip(chip, node.src); changed(); } };
