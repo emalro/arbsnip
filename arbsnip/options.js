@@ -11,6 +11,8 @@ const saveSnippets = () => chrome.storage.local.set({ snippets });
 const flash = t => { $('msg').textContent = t; setTimeout(() => ($('msg').textContent = ''), 2500); };
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 
+const mailFields = () => ({ to: F.to.value.trim(), cc: F.cc.value.trim(), subject: F.subject.value.trim() });
+
 let folderOrder = [], folderSites = {}, dragged = null, draggedId = null;
 async function moveSnippet(id, folder) {
   const s = snippets.find(s => s.id === id);
@@ -164,7 +166,8 @@ function select(id) {
   if (dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
   current = id;
   const s = snippets.find(s => s.id === id) || { name: '', shortcut: '', folder: '', body: '', rich: false };
-  for (const k of ['name', 'shortcut', 'folder', 'body']) F[k].value = s[k];
+  for (const k of ['name', 'shortcut', 'folder', 'body', 'to', 'cc', 'subject']) F[k].value = s[k] || '';
+  $('mail').open = Atajo.isEmail(s);
   rich = s.rich;
   // Formato viejo (**negrita**, _cursiva_): se pasa a HTML para editarlo con la barra. Se guarda así al tocar Guardar.
   if (rich === true) {
@@ -240,9 +243,9 @@ async function preview() {
 form.oninput = () => { dirty = true; preview(); };
 form.onsubmit = async e => {
   e.preventDefault();
-  const s = { id: current || crypto.randomUUID(), name: F.name.value.trim(), shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich };
+  const s = { id: current || crypto.randomUUID(), name: F.name.value.trim(), shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich, ...mailFields() };
   if (s.shortcut && snippets.some(x => x.id !== s.id && x.shortcut === s.shortcut)) return flash('Ese atajo ya existe');
-  try { Atajo.parse(s.body); } catch (err) { return flash(err.message); }
+  try { for (const k of ['body', 'to', 'cc', 'subject']) Atajo.parse(s[k]); } catch (err) { return flash(err.message); }
   snippets = [...snippets.filter(x => x.id !== s.id), s];
   await saveSnippets();
   current = s.id;
@@ -269,8 +272,8 @@ $('run').onclick = () => {
 };
 // Compartir: copia el snippet (y las tablas que usa) en el mismo formato que Importar.
 $('share').onclick = async () => {
-  const s = { name: F.name.value.trim() || 'Sin nombre', shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich };
-  const used = Object.fromEntries(Object.entries(tables).filter(([n]) => s.body.includes(n)));
+  const s = { name: F.name.value.trim() || 'Sin nombre', shortcut: F.shortcut.value.trim(), folder: F.folder.value.trim(), body: F.body.value, rich, ...mailFields() };
+  const used = Object.fromEntries(Object.entries(tables).filter(([n]) => [s.body, s.to, s.cc, s.subject].some(t => t.includes(n))));
   const json = JSON.stringify({ snippets: [s], tables: used }, null, 2);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -367,9 +370,10 @@ $('import').onchange = async e => {
   try {
     const file = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(file.snippets)) throw Error('El archivo no tiene snippets');
-    const incoming = file.snippets.filter(s => typeof s?.body === 'string').map(s => ({ id: crypto.randomUUID(), name: String(s.name || 'Sin nombre'), shortcut: String(s.shortcut || ''), folder: String(s.folder || ''), body: s.body, rich: s.rich === 'html' ? 'html' : !!s.rich }));
-    const net = [...new Set(incoming.flatMap(s => Atajo.networkUses(s.body)))];
-    if (incoming.some(s => /\{(click|key)\b/.test(s.body))) net.push('(además hacen clics o pulsan teclas en la página)');
+    const incoming = file.snippets.filter(s => typeof s?.body === 'string').map(s => ({ id: crypto.randomUUID(), name: String(s.name || 'Sin nombre'), shortcut: String(s.shortcut || ''), folder: String(s.folder || ''), body: s.body, rich: s.rich === 'html' ? 'html' : !!s.rich, to: String(s.to || ''), cc: String(s.cc || ''), subject: String(s.subject || '') }));
+    const code = s => [s.body, s.to, s.cc, s.subject].join('\n');
+    const net = [...new Set(incoming.flatMap(s => Atajo.networkUses(code(s))))];
+    if (incoming.some(s => /\{(click|key)\b/.test(code(s)))) net.push('(además hacen clics o pulsan teclas en la página)');
     if (net.length && !confirm(`Estos snippets pueden enviar datos a:\n${net.join('\n')}\n\nImportá solo si confiás en quien te los pasó. ¿Continuar?`)) return;
     const taken = new Set(snippets.map(s => s.shortcut));
     let skipped = 0;
