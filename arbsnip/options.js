@@ -339,6 +339,19 @@ $('example').onclick = async () => {
   select(snippets.find(s => s.shortcut === '/envio').id);
 };
 
+$('emails').onclick = async () => {
+  // Un atajo se expande apenas coincide: con /seg cargado nunca se llega a escribir /segui.
+  const clash = e => snippets.some(s => s.shortcut && (s.shortcut.startsWith(e.shortcut) || e.shortcut.startsWith(s.shortcut)));
+  const added = EMAILS.filter(e => !clash(e)).map(e => ({ ...e, id: crypto.randomUUID() }));
+  snippets.push(...added);
+  await saveSnippets();
+  drawList();
+  showTab('snippets');
+  if (added.length) select(added[0].id);
+  const skipped = EMAILS.length - added.length;
+  flash(`Plantillas agregadas: ${added.length}` + (skipped ? `; ${skipped} no, porque su atajo choca con uno tuyo` : ''));
+};
+
 const effects = () => ({ confetti: $('confetti').checked, anim: $('anim').checked, sound: $('sound').checked });
 $('confetti').onchange = $('anim').onchange = $('sound').onchange = () => chrome.storage.local.set({ fx: effects() });
 $('tryfx').onclick = () => celebrate({ ...effects(), force: true, text: 'Así se ve' });

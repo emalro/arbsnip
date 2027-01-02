@@ -93,6 +93,20 @@ const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env
   console.log('OK');
 })();
 
+// Plantillas de email: sin datos piden lo obligatorio; completas, no avisan nada ni chocan entre sí.
+(async () => {
+  const emails = require('./emails.js');
+  const values = { nombre: 'Ana', empresa: 'Acme', motivo: 'tu compra', tema: 'la propuesta', monto: '1.250,50', factura: 'A-1' };
+  for (const e of emails) {
+    assert.ok((await A.render(e.body, { values: {}, final: true })).warnings.includes('Completá "nombre"'), e.shortcut);
+    assert.deepEqual((await A.render(e.body, { values, final: true })).warnings, [], e.shortcut);
+    const text = await run(e.body, { values, final: true });
+    assert.ok(text.startsWith('Hola Ana:') && !/[{}\[\]]|undefined|NaN/.test(text), text);
+    assert.ok(!emails.some(o => o !== e && o.shortcut.startsWith(e.shortcut)), e.shortcut);
+  }
+  console.log('emails OK');
+})().catch(err => { console.error(err); process.exit(1); });
+
 // hoy() en fórmulas y en campos de fecha
 (async () => {
   const assert = require('assert'), e = require('./engine.js');

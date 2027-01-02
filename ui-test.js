@@ -90,6 +90,14 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? '✔' : '✘'} ${n
   await p.screenshot({ path: `/tmp/ui-test-${theme}.png` });
   await p.click('#moreacts'); await p.click('#delete'); await p.waitForTimeout(300);
   ok('Eliminar', !(await sw.evaluate(() => chrome.storage.local.get('snippets').then(d => d.snippets.some(s => s.shortcut === 'oSal')))));
+  // Plantillas de email: se cargan una sola vez y respetan los atajos que chocan
+  await sw.evaluate(() => chrome.storage.local.get('snippets').then(d => chrome.storage.local.set({ snippets: [...d.snippets, { id: 'g', name: 'Mío', shortcut: '/gra', folder: '', body: 'x' }] })));
+  await p.reload(); await p.waitForTimeout(700);
+  const emails = () => sw.evaluate(() => chrome.storage.local.get('snippets').then(d => d.snippets.filter(s => s.folder === 'Emails').map(s => s.shortcut)));
+  for (const t of ['Cargar plantillas de email', 'Plantillas de email: no se duplican']) {
+    await p.click('#tabs [data-tab=guide]'); await p.click('#emails'); await p.waitForTimeout(300);
+    ok(t, (await emails()).join() === '/primer,/insistir,/reunion,/cotizar,/cobro' && await p.isVisible('#snippets'), await p.textContent('#msg'));
+  }
   // Buscador de la barra
   const pp = await ctx.newPage(); pp.on('pageerror', e => errs.push(e.message)); await pp.goto(`chrome-extension://${id}/popup.html`); await pp.waitForTimeout(500);
   await pp.fill('#q', 'medios'); ok('Buscador: buscar', (await pp.$$eval('#list li button', l => l.length)) === 1);
