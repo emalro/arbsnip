@@ -62,6 +62,8 @@ UY|CL,*,9000,7 días
 <tr><td><code>!=AR</code></td><td>es distinto</td></tr><tr><td><code>*</code> o vacío</td><td>es cualquiera</td></tr></table>
 <p><code>decide_all("tabla")</code> devuelve <b>todas</b> las filas que cumplen, en orden. <code>decide("tabla")</code> devuelve solo la primera, así que poné las reglas más específicas arriba. Escribí los números sin separador de miles.</p>
 <button id="example" class="primary">Cargar ejemplo</button></div>
+<div class="card intro"><h2>Plantillas de email</h2><p>Agrega a la carpeta <b>Emails</b> seis mensajes para completar y editar: primer contacto, seguimiento, reunión, presupuesto, cobro y agradecimiento. Completan el cuerpo del email, no el asunto. Tus snippets no cambian.</p>
+<button id="emails" class="primary">Cargar plantillas de email</button></div>
 <div id="help"></div></main>
 
 <main id="data" class="tab" hidden><div class="card narrow"><h2>Tablas de datos</h2>
@@ -89,5 +91,5 @@ UY|CL,*,9000,7 días
 <div class="card narrow"><h2>Tema</h2><label>Apariencia<select id="theme"><option value="auto">Como el sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
 <div class="card narrow"><h2>IA</h2><p>Para <code>{ai: instrucción}</code>. Usa tu propia clave de API de Anthropic (se cobra por uso). Se guarda sin cifrar en este navegador.</p>
 <label>Clave<input id="key" type="password" autocomplete="off"></label><label>Modelo<input id="model" placeholder="claude-haiku-5-5"></label><button id="aisave" class="primary">Guardar</button></div></main>
-<script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="toolbar.js"></script><script src="options.js"></script>
+<script src="engine.js"></script><script src="highlight.js"></script><script src="help.js"></script><script src="emails.js"></script><script src="fx.js"></script><script src="formview.js"></script><script src="content.js"></script><script src="blocks.js"></script><script src="toolbar.js"></script><script src="options.js"></script>
 </html>
