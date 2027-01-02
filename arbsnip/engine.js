@@ -515,6 +515,37 @@
   // Dominios a los que un snippet puede mandar datos; se muestran al importar.
   const networkUses = body => [...body.matchAll(/\{(urlload|urlsend|ai)\s*:\s*([^;}]*)/g)].map(m => (m[1] === 'ai' ? 'IA' : m[2].trim()));
 
-  const api = { render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, siteMatches, checkField, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
+  // Email de un snippet: cuerpo, Para, CC y Asunto se procesan juntos para compartir los campos. Devuelve las partes de cada uno.
+  const EMAIL_KEYS = ['body', 'to', 'cc', 'subject'], SEP = '\u001f';
+  const isEmail = s => !!(s.to || s.cc || s.subject);
+  async function renderEmail(s, env) {
+    const sources = EMAIL_KEYS.map(k => s[k] || '');
+    sources.forEach(src => parse(src)); // por separado: un bloque no puede abrir en uno y cerrar en otro
+    const out = await render(sources.join(SEP), { ...env, html: false });
+    const groups = [[]];
+    for (const p of out.parts) {
+      if (!p.raw) { groups.at(-1).push(p); continue; }
+      p.v.split(SEP).forEach((v, i) => { if (i) groups.push([]); if (v) groups.at(-1).push({ ...p, v }); });
+    }
+    // Con formato HTML, lo que se completó es texto y se escapa; solo en el cuerpo.
+    if (s.rich === 'html') for (const p of groups[0]) if (p.type === 'text' && !p.raw) p.v = escapeHtml(String(p.v));
+    return { ...out, parts: Object.fromEntries(EMAIL_KEYS.map((k, i) => [k, groups[i] || []])) };
+  }
+  function gmailUrl(s, parts) {
+    const text = k => parts[k].filter(p => p.type === 'text').map(p => p.v).join('');
+    const people = (k, label) => {
+      const list = text(k).split(/[,;\n]/).map(v => v.trim()).filter(Boolean);
+      const bad = list.find(v => !/^([^<>@]*<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(v));
+      if (bad) throw Error(`${label}: "${bad}" no es un email`);
+      return list.join(', ');
+    };
+    const query = { to: people('to', 'Para'), cc: people('cc', 'CC'), su: text('subject').replace(/\s+/g, ' ').trim(), body: asPlain(text('body'), s.rich) };
+    const url = 'https://mail.google.com/mail/?view=cm&fs=1' + Object.entries(query).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+    // shortcut: tope prudente para la dirección, no medido en Gmail; pasar a la API de Gmail si hacen falta emails más largos.
+    if (url.length > 8000) throw Error('El email es muy largo para abrirlo así. Insertá el snippet con su atajo dentro del email.');
+    return url;
+  }
+
+  const api = { renderEmail, gmailUrl, isEmail, render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, siteMatches, checkField, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);

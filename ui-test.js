@@ -98,6 +98,22 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? '✔' : '✘'} ${n
     await p.click('#tabs [data-tab=guide]'); await p.click('#emails'); await p.waitForTimeout(300);
     ok(t, (await emails()).join() === '/primer,/insistir,/reunion,/cotizar,/cobro' && await p.isVisible('#snippets'), await p.textContent('#msg'));
   }
+  // Para, CC y Asunto: se guardan y abren Gmail completo
+  await p.click('#list button:has-text("Recordatorio de pago")'); ok('Email: se abre la sección si tiene asunto', await p.isVisible('[name=subject]'));
+  await p.fill('[name=to]', 'ana@empresa.com'); await p.fill('[name=cc]', 'luis@empresa.com'); await p.click('#editor .acts .primary'); await p.waitForTimeout(300);
+  await p.click('#list button:has-text("Propuesta de reunión")'); await p.click('#list button:has-text("Recordatorio de pago")'); ok('Email: guarda Para y CC', (await p.inputValue('[name=to]')) === 'ana@empresa.com' && (await p.inputValue('[name=cc]')) === 'luis@empresa.com');
+  await p.screenshot({ path: `/tmp/ui-test-email-${theme}.png` });
+  const mp = await ctx.newPage(); mp.on('pageerror', e => errs.push(e.message)); await mp.setViewportSize({ width: 360, height: 600 }); await mp.goto(`chrome-extension://${id}/popup.html`); await mp.waitForTimeout(500);
+  await mp.screenshot({ path: `/tmp/ui-test-popup-lista-${theme}.png` });
+  ok('Email: ✉ no tapa el nombre', await mp.$$eval('#list li.pair', l => l.length === 5 && l.every(li => { const [a, b] = [...li.children].map(c => c.getBoundingClientRect()); return a.width > 200 && b.left >= a.right && b.right <= innerWidth; })));
+  await mp.click('[aria-label="Abrir email en Gmail: Recordatorio de pago"]'); await mp.waitForTimeout(300);
+  ok('Email: pide los datos', await mp.isVisible('#mail input[title=factura]') && await mp.isDisabled('#mail .primary'));
+  await mp.fill('#mail input[title=nombre]', 'Ana'); await mp.fill('#mail input[title=factura]', 'A-1'); await mp.fill('#mail input[title=monto]', '1.250,50'); await mp.waitForTimeout(200);
+  await mp.screenshot({ path: `/tmp/ui-test-popup-email-${theme}.png` });
+  await ctx.route('https://mail.google.com/**', r => r.fulfill({ body: 'gmail' }));
+  const opened = ctx.waitForEvent('page'); await mp.click('#mail .primary'); const gm = await opened; await gm.waitForURL(/mail\.google/);
+  const g = new URL(gm.url()).searchParams; ok('Email: abre Gmail completo', g.get('to') === 'ana@empresa.com' && g.get('cc') === 'luis@empresa.com' && g.get('su') === 'Recordatorio de pago: factura A-1' && g.get('body').includes('por $1.250,50'));
+  await gm.close();
   // Buscador de la barra
   const pp = await ctx.newPage(); pp.on('pageerror', e => errs.push(e.message)); await pp.goto(`chrome-extension://${id}/popup.html`); await pp.waitForTimeout(500);
   await pp.fill('#q', 'medios'); ok('Buscador: buscar', (await pp.$$eval('#list li button', l => l.length)) === 1);

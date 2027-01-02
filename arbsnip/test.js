@@ -104,6 +104,14 @@ const run = async (body, env = {}) => (await A.render(body, { values: {}, ...env
     assert.ok(text.startsWith('Hola Ana:') && !/[{}\[\]]|undefined|NaN/.test(text), text);
     assert.ok(!emails.some(o => o !== e && o.shortcut.startsWith(e.shortcut)), e.shortcut);
   }
+  const mail = async (s, v = {}) => { const out = await A.renderEmail(s, { values: v, final: true }); return new URL(A.gmailUrl(s, out.parts)).searchParams; };
+  for (const e of emails) assert.ok((await mail(e, values)).get('su') && (await mail(e, values)).get('body').startsWith('Hola Ana:'), e.shortcut);
+  // Comparte campos con el cuerpo, acepta ; y nombres, y escapa lo que se completa.
+  let m = await mail({ to: 'Ana <ana+x@a.com>; {=otro}', cc: 'c@a.com', subject: 'R&D {=n}', rich: 'html', body: '<b>Hola</b> {formtext: name=n}<br>{formtext: name=otro}' }, { n: '<b>&1', otro: 'b@a.com' });
+  assert.deepEqual([...m.entries()].slice(2), [['to', 'Ana <ana+x@a.com>, b@a.com'], ['cc', 'c@a.com'], ['su', 'R&D <b>&1'], ['body', 'Hola <b>&1\nb@a.com']]);
+  await assert.rejects(mail({ to: 'ana', body: 'x' }), /no es un email/);
+  await assert.rejects(mail({ to: 'a@a.com', body: 'x'.repeat(9000) }), /muy largo/);
+  await assert.rejects(mail({ to: '{if: 1}a@a.com', body: 'x{endif}' }));
   console.log('emails OK');
 })().catch(err => { console.error(err); process.exit(1); });
 
