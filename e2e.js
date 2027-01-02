@@ -34,6 +34,27 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
     await p.keyboard.type('a/zz', { delay: 40 }); await p.waitForTimeout(700);
     res[name] = JSON.stringify(await read());
   }
+  // Ventana de Gmail simulada: destinatarios plegados, CC oculto, y las direcciones pasan a contacto al salir del campo.
+  const win = id => `<div class=dialog id=${id}><div class=aoD tabindex=1>Destinatarios</div><div class=rcpt hidden><div name=to><input peoplekit-id=1></div><span role=link>Cc</span><span role=link>Cco</span><div name=cc hidden><input peoplekit-id=2></div></div><input name=subjectbox><div contenteditable=true g_editable=true role=textbox style="min-height:40px"></div></div>`;
+  await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: `<meta charset=utf-8>${win('uno')}${win('dos')}<script>
+    for (const d of document.querySelectorAll('.dialog')) {
+      const q = s => d.querySelector(s);
+      q('.aoD').onfocus = () => { q('.rcpt').hidden = false; q('.aoD').hidden = true; };
+      q('[role=link]').onclick = () => { q('[name=cc]').hidden = false; };
+      for (const i of d.querySelectorAll('[peoplekit-id]')) i.onblur = () => { for (const v of i.value.split(',').map(v => v.trim()).filter(Boolean)) { const c = document.createElement('b'); c.textContent = v; i.before(c); } i.value = ''; };
+    }</script>` }));
+  await sw.evaluate(() => chrome.storage.local.set({ snippets: [{ id: 'm', name: 'M', shortcut: '/mm', folder: '', rich: 'html', body: '<b>Hola</b> {formtext: name=n; default=Ana}', to: 'a@x.com, b@x.com', cc: 'c@x.com', subject: 'R&D {=n}' }] }));
+  await p.goto('https://mail.google.com/mail/'); await p.click('#dos [g_editable]'); await p.waitForTimeout(300);
+  await p.keyboard.type('/mm', { delay: 40 }); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(900);
+  const readMail = id => p.evaluate(id => { const q = s => document.querySelector('#' + id + ' ' + s), chips = k => [...document.querySelectorAll(`#${id} [name=${k}] b`)].map(b => b.textContent).join(); return [chips('to'), chips('cc'), q('[name=subjectbox]').value, q('[g_editable]').innerHTML.replace(/&nbsp;/g, ' ')].join('|'); }, id);
+  const gmail = [await readMail('dos'), await readMail('uno')];
+  console.log('gmail', gmail);
+  if (gmail[0] !== 'a@x.com,b@x.com|c@x.com|R&D Ana|<b>Hola</b> Ana' || gmail[1] !== '|||') process.exitCode = 1;
+  // En una respuesta (asunto oculto) va solo el cuerpo.
+  await p.reload(); await p.evaluate(() => { document.querySelector('#uno [name=subjectbox]').hidden = true; }); await p.click('#uno [g_editable]'); await p.waitForTimeout(300);
+  await p.keyboard.type('/mm', { delay: 40 }); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(900);
+  const answer = await readMail('uno'); console.log('respuesta', answer);
+  if (answer !== '|||<b>Hola</b> Ana') process.exitCode = 1;
   console.log(res);
   if (Object.values(res).some(v => !v.endsWith(`Hola mundo"`))) process.exitCode = 1; await ctx.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

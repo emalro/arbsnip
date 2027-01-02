@@ -3,6 +3,7 @@
 Cada PR agrega una línea en "Sin publicar". Al publicar una versión, esas líneas pasan a una sección con su número.
 
 ## Sin publicar
+- Corregido: el atajo escrito en un email nuevo de Gmail insertaba solo el cuerpo; ahora completa también Para, CC y Asunto.
 - Para, CC y Asunto en cada snippet, y ✉ en el buscador de la barra para abrir el email completo en Gmail (sin enviarlo). Las plantillas de email traen asunto.
 - Plantillas de email: un botón en la Guía agrega la carpeta "Emails" con seis mensajes editables (primer contacto, seguimiento, reunión, presupuesto, cobro y agradecimiento). No toca tus snippets y saltea las que choquen con un atajo tuyo.
 - Pantalla de snippets rediseñada: columnas planas con el editor al centro; Nuevo arriba de la lista; el nombre como título; Editar/Vista previa, Probar, Guardar y un menú ⋯ con Compartir y Eliminar; barra de formato en una línea con "Más formato"; comandos y etiquetas con un punto de color en lugar de emojis; sin degradados. El buscador de la barra sigue el mismo estilo.
