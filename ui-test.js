@@ -114,6 +114,8 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? '✔' : '✘'} ${n
   const opened = ctx.waitForEvent('page'); await mp.click('#mail .primary'); const gm = await opened; await gm.waitForURL(/mail\.google/);
   const g = new URL(gm.url()).searchParams; ok('Email: abre Gmail completo', g.get('to') === 'ana@empresa.com' && g.get('cc') === 'luis@empresa.com' && g.get('su') === 'Recordatorio de pago: factura A-1' && g.get('body').includes('por $1.250,50'));
   await gm.close();
+  const np = await ctx.newPage(); await np.goto(`chrome-extension://${id}/popup.html`); await np.waitForTimeout(400); await np.click('#list li.pair button:has-text("Recordatorio de pago")'); await np.waitForTimeout(400);
+  ok('Email: sin campo donde insertar, el nombre también abre el email', await np.isVisible('#mail input[title=factura]'));
   // Buscador de la barra
   const pp = await ctx.newPage(); pp.on('pageerror', e => errs.push(e.message)); await pp.goto(`chrome-extension://${id}/popup.html`); await pp.waitForTimeout(500);
   await pp.fill('#q', 'medios'); ok('Buscador: buscar', (await pp.$$eval('#list li button', l => l.length)) === 1);

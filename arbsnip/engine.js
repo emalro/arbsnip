@@ -531,7 +531,8 @@
     if (s.rich === 'html') for (const p of groups[0]) if (p.type === 'text' && !p.raw) p.v = escapeHtml(String(p.v));
     return { ...out, parts: Object.fromEntries(EMAIL_KEYS.map((k, i) => [k, groups[i] || []])) };
   }
-  function gmailUrl(s, parts) {
+  // Textos finales de cada campo; rechaza direcciones mal escritas.
+  function emailFields(s, parts) {
     const text = k => parts[k].filter(p => p.type === 'text').map(p => p.v).join('');
     const people = (k, label) => {
       const list = text(k).split(/[,;\n]/).map(v => v.trim()).filter(Boolean);
@@ -539,13 +540,15 @@
       if (bad) throw Error(`${label}: "${bad}" no es un email`);
       return list.join(', ');
     };
-    const query = { to: people('to', 'Para'), cc: people('cc', 'CC'), su: text('subject').replace(/\s+/g, ' ').trim(), body: asPlain(text('body'), s.rich) };
-    const url = 'https://mail.google.com/mail/?view=cm&fs=1' + Object.entries(query).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+    return { to: people('to', 'Para'), cc: people('cc', 'CC'), su: text('subject').replace(/\s+/g, ' ').trim(), body: asPlain(text('body'), s.rich) };
+  }
+  function gmailUrl(s, parts) {
+    const url = 'https://mail.google.com/mail/?view=cm&fs=1' + Object.entries(emailFields(s, parts)).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
     // shortcut: tope prudente para la dirección, no medido en Gmail; pasar a la API de Gmail si hacen falta emails más largos.
     if (url.length > 8000) throw Error('El email es muy largo para abrirlo así. Insertá el snippet con su atajo dentro del email.');
     return url;
   }
 
-  const api = { renderEmail, gmailUrl, isEmail, render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, siteMatches, checkField, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
+  const api = { renderEmail, emailFields, gmailUrl, isEmail, render, evaluate, parse, formatDate, shiftDate, toHtml, toPlain, escapeHtml, htmlToPlain, asHtml, asPlain, networkUses, parseTables, csvRows, toCsv, suggestToken, siteMatches, checkField, applyTheme, matches, closing, folderList, moveFolder, tokenize, splitArgs };
   if (typeof module !== 'undefined') module.exports = api; else root.Atajo = api;
 })(globalThis);

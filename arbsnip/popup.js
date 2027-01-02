@@ -11,10 +11,11 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables', 'folderSites', 'h
   const rank = s => (here.has(s.folder || '') ? -1 : folders.indexOf(s.folder || ''));
   snippets.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   const call = msg => chrome.runtime.sendMessage(msg).then(r => { if (r.error) throw Error(r.error); return r.data; });
-  // Abre un email nuevo en Gmail con Para, CC, Asunto y cuerpo. No envía nada.
+  // Abre un email nuevo con Para, CC, Asunto y cuerpo: en esta pestaña si es Gmail, si no en otra. No envía nada.
   const mail = document.getElementById('mail'), mailForm = mail.querySelector('form'), mailError = document.getElementById('mailerror');
   async function email(s, start = {}) {
     notice.textContent = mailError.textContent = '';
+    if (host === 'mail.google.com' && await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id, values: start, compose: true }, { frameId: 0 }).catch(() => false)) return window.close();
     const values = { ...start }, cache = new Map();
     try {
       const used = [s.body, s.to, s.cc, s.subject, ...snippets.map(x => x.body)].some(t => t?.includes('{clipboard'));
@@ -59,6 +60,7 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables', 'folderSites', 'h
   async function insert(s, values = {}) {
     const frameId = (await chrome.storage.session.get('frame' + tab.id))['frame' + tab.id] || 0;
     if (await chrome.tabs.sendMessage(tab.id, { type: 'insert', id: s.id, values }, { frameId }).catch(() => false)) return window.close();
+    if (Atajo.isEmail(s)) return email(s, values);
     // Sin campo donde insertar (o una página donde el navegador bloquea extensiones): se copia.
     try {
       const out = await Atajo.render(s.body, { values: { ...values }, counters, snippets, tables: Atajo.parseTables(tables), clipboard: '', final: true, html: s.rich === 'html',
@@ -84,7 +86,7 @@ chrome.storage.local.get(['snippets', 'folderOrder', 'tables', 'folderSites', 'h
     b.onclick = onclick;
     li.append(b);
     if (Atajo.isEmail(s)) {
-      const m = Object.assign(document.createElement('button'), { className: 'mail', textContent: '✉', title: 'Abrir email en Gmail', onclick: () => email(s, values) });
+      const m = Object.assign(document.createElement('button'), { className: 'mail', textContent: '✉ Email', title: 'Abrir un email nuevo en Gmail con todo completo', onclick: () => email(s, values) });
       m.setAttribute('aria-label', `Abrir email en Gmail: ${s.name}`);
       li.className = 'pair';
       li.append(m);

@@ -187,7 +187,13 @@
     }
     const snip = data.snippets.find(s => s.id === msg.id);
     if (msg.type !== 'insert' || !snip) return;
-    if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles
+    if (msg.compose) {
+      newGmail().then(box => { reply(!!box); if (box) expand(snip, bodyStart(box), msg.values); });
+      return true;
+    }
+    if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles, o abre un email nuevo
+    // En Gmail, un snippet con destinatarios no va en la barra de búsqueda.
+    if (location.hostname === 'mail.google.com' && Atajo.isEmail(snip) && !last.el.isContentEditable && !gmailCompose(last.el)) return reply(false);
     const spot = 'start' in last || 'range' in last ? last : snapshot(last.el);
     expand(snip, spot, msg.values); // values: desde el historial, el formulario abre con lo de aquella vez
     reply(true);
@@ -218,7 +224,7 @@
     typed = '';
     try {
       // Se expanden también los {import} para saber si hace falta el portapapeles.
-      const bodies = [snip.body, ...data.snippets.filter(s => snip.body.includes('{import')).map(s => s.body)];
+      const bodies = [snip.body, snip.to || '', snip.cc || '', snip.subject || '', ...data.snippets.filter(s => snip.body.includes('{import')).map(s => s.body)];
       const clipboard = bodies.some(b => b.includes('{clipboard')) ? readClipboard() : '';
       const cache = new Map();
       const { counters = {} } = await chrome.storage.local.get('counters');
@@ -227,16 +233,32 @@
         fetch: req => { if (!cache.has(req.url)) cache.set(req.url, call({ type: 'fetch', req })); return cache.get(req.url); },
         ai: prompt => call({ type: 'ai', prompt }),
       };
-      let out = await Atajo.render(snip.body, env);
-      if (out.fields.length && !(await askForm(snip, env))) {
+      // En un email nuevo de Gmail también se completan Para, CC y Asunto.
+      const compose = Atajo.isEmail(snip) && gmailCompose(spot.el);
+      if (compose && !composeBody(compose).contains(spot.el)) {
+        // El cursor estaba en Para, CC o Asunto: el texto va al cuerpo. El atajo se borra antes del formulario: si no, Gmail lo toma como destinatario.
+        if (spot.typed) {
+          restore(spot);
+          if (spot.back) for (let i = 0; i < spot.back; i++) pressKey('backspace'); else document.execCommand('delete');
+        }
+        spot = bodyStart(compose);
+      }
+      const render = async env => {
+        if (!compose) return Atajo.render(snip.body, env);
+        const out = await Atajo.renderEmail(snip, env);
+        return { ...out, parts: out.parts.body, mail: out.parts };
+      };
+      let out = await render(env);
+      if (out.fields.length && !(await askForm(snip, env, render))) {
         restore(spot);
         // Al cancelar, el cursor queda después del atajo: si queda seleccionado, lo próximo que escribís lo borra.
         if (spot.typed && !spot.back) { if (isText(spot.el)) spot.el.setSelectionRange(spot.end, spot.end); else getSelection().collapseToEnd(); }
         return;
       }
       env.final = true;
-      out = await Atajo.render(snip.body, env);
+      out = await render(env);
       if (out.warnings.length) throw Error(out.warnings.join('\n'));
+      const missing = compose ? await fillGmail(compose, Atajo.emailFields(snip, out.mail)) : [];
       restore(spot);
       await play(out.parts, snip.rich, spot.back);
       const { fx = {} } = await chrome.storage.local.get('fx');
@@ -255,11 +277,66 @@
         }
         await chrome.storage.local.set(save);
       }
+      if (missing.length) alert(`Arbsnip: no pude completar ${missing.join(', ')}. Probá con el botón ✉ Email del buscador.`);
     } catch (e) {
       alert('Arbsnip: ' + e.message);
     } finally {
       busy = false;
     }
+  }
+
+  // Ventana de un email nuevo en Gmail. Con más de un cuerpo adentro ya es otra cosa: no hay que tocar otro borrador.
+  // En una respuesta el asunto está oculto, y se inserta solo el cuerpo.
+  function gmailCompose(el) {
+    if (location.hostname !== 'mail.google.com') return null;
+    for (let box = el.parentElement; box && box.querySelectorAll('[g_editable=true]').length < 2; box = box.parentElement) {
+      const subject = box.querySelector('input[name=subjectbox]');
+      if (subject && composeBody(box)) return subject.getClientRects().length ? box : null;
+    }
+    return null;
+  }
+  const composeBody = box => box.querySelector('[g_editable=true]');
+  function bodyStart(box) {
+    const el = composeBody(box), range = document.createRange();
+    range.setStart(el, 0);
+    return { el, range };
+  }
+  const press = el => { for (const type of ['mousedown', 'mouseup', 'click']) el?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })); };
+  // Toca "Redactar" y espera la ventana nueva. Si no aparece, el buscador abre el email en otra pestaña.
+  async function newGmail() {
+    const button = location.hostname === 'mail.google.com' && document.querySelector('.T-I.T-I-KE');
+    if (!button) return null;
+    const subjects = () => [...document.querySelectorAll('input[name=subjectbox]')], before = new Set(subjects());
+    press(button);
+    for (let i = 0; i < 40; i++) {
+      await sleep(50);
+      const box = subjects().filter(s => !before.has(s)).map(gmailCompose).find(Boolean);
+      if (box) { await sleep(300); return box; } // Gmail lleva el cursor a Para un momento después
+    }
+    return null;
+  }
+  // Devuelve los campos que no pudo completar. Gmail convierte las direcciones en contactos al salir del campo.
+  async function fillGmail(box, { to, cc, su }) {
+    const missing = [];
+    const input = k => [...box.querySelectorAll(`[name=${k}] input, textarea[name=${k}]`)].find(x => x.getClientRects().length);
+    const wait = async k => { for (let i = 0; i < 10 && !input(k); i++) await sleep(50); return input(k); };
+    // Al cerrarse el formulario, el campo puede tener el foco pero no el cursor: restore lo vuelve a poner.
+    const type = (el, text) => { restore({ el, start: el.value.length, end: el.value.length }); return active() === el && document.execCommand('insertText', false, text); };
+    if (to || cc) {
+      // Con el cursor en el cuerpo, los destinatarios están plegados en un resumen.
+      const summary = box.querySelector('.aoD');
+      if (!input('to') && summary) { summary.focus(); press(summary); }
+      const field = await wait('to');
+      if (to && !(field && type(field, to))) missing.push('Para');
+      if (cc) {
+        if (!input('cc')) press([...box.querySelectorAll('[role=link]')].find(x => /^cc$/i.test(x.textContent.trim())));
+        const field = await wait('cc');
+        if (!(field && type(field, cc))) missing.push('CC');
+      }
+    }
+    const subject = box.querySelector('input[name=subjectbox]');
+    if (su && !subject.value && !type(subject, su)) missing.push('Asunto'); // un asunto ya escrito se respeta
+    return missing;
   }
 
   // El confeti sale del cursor; si el campo no lo informa, del campo mismo.
@@ -351,7 +428,14 @@
   }
 
   // Formulario en shadow DOM cerrado: la página no puede leerlo ni hacerle clic.
-  function askForm(snip, env) {
+  function askForm(snip, env, render) {
+    // Para, CC y Asunto van arriba del cuerpo, así se ven y se completan sus preguntas.
+    const withMail = out => {
+      if (!out.mail) return out.parts;
+      const html = snip.rich === 'html', line = [['to', 'Para'], ['cc', 'CC'], ['subject', 'Asunto']].filter(([k]) => out.mail[k].length)
+        .flatMap(([k, label]) => [{ type: 'text', v: label + ': ' }, ...out.mail[k].map(p => (html && p.type === 'text' ? { ...p, v: Atajo.escapeHtml(String(p.v)) } : p)), { type: 'text', v: html ? '<br>' : '\n' }]);
+      return [...line, { type: 'text', v: html ? '<br>' : '\n' }, ...out.parts];
+    };
     return new Promise(resolve => {
       const host = document.createElement('div');
       const root = host.attachShadow({ mode: 'closed' });
@@ -374,9 +458,9 @@
       async function update() {
         const mine = ++version;
         try {
-          const out = await Atajo.render(snip.body, { ...env, inline: true });
+          const out = await render({ ...env, inline: true });
           if (mine !== version) return;
-          view(out, { rich: snip.rich ? t => formView.sanitize(Atajo.asHtml(t, snip.rich)) : null });
+          view({ ...out, parts: withMail(out) }, { rich: snip.rich ? t => formView.sanitize(Atajo.asHtml(t, snip.rich)) : null });
           warning.textContent = out.warnings.filter(w => !out.parts.some(p => p.type === 'error' && p.v === w)).map(w => '⚠ ' + w).join('\n');
           ok.disabled = out.warnings.length > 0;
         } catch (e) {
