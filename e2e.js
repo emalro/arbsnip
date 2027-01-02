@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
   let [sw] = ctx.serviceWorkers(); sw ||= await ctx.waitForEvent('serviceworker');
   await sw.evaluate(() => chrome.storage.local.set({ snippets: [{ id: 't', name: 'T', shortcut: '/zz', body: 'Hola mundo', folder: '' }, { id: 'f', name: 'F', shortcut: '/ff', body: '{formtext: name=n; default=Ana} ', folder: '' }], fx: { off: true } }));
   const res = {};
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.on('dialog', d => { console.log('ALERTA', d.message()); process.exitCode = 1; d.accept(); });
   for (const [name, setup] of Object.entries({
     blank: async () => { await p.goto('http://localhost:8765/blank'); const f = p.frames()[1]; await f.click('body'); return () => f.evaluate(() => document.body.innerText); },
     email: async () => { await p.goto('http://localhost:8765/email'); await p.click('#e'); return () => p.inputValue('#e'); },
@@ -36,13 +36,15 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
   }
   // Ventana de Gmail simulada: destinatarios plegados, CC oculto, y las direcciones pasan a contacto al salir del campo.
   const win = id => `<div class=dialog id=${id}><div class=aoD tabindex=1>Destinatarios</div><div class=rcpt hidden><div name=to><input peoplekit-id=1></div><span role=link>Cc</span><span role=link>Cco</span><div name=cc hidden><input peoplekit-id=2></div></div><input name=subjectbox><div contenteditable=true g_editable=true role=textbox style="min-height:40px"></div></div>`;
-  await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: `<meta charset=utf-8>${win('uno')}${win('dos')}<script>
-    for (const d of document.querySelectorAll('.dialog')) {
+  await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: `<meta charset=utf-8>${win('uno')}${win('dos')}<input id=buscar><div class="T-I T-I-KE L3" role=button>Redactar</div><script>
+    const setup = d => {
       const q = s => d.querySelector(s);
       q('.aoD').onfocus = () => { q('.rcpt').hidden = false; q('.aoD').hidden = true; };
       q('[role=link]').onclick = () => { q('[name=cc]').hidden = false; };
       for (const i of d.querySelectorAll('[peoplekit-id]')) i.onblur = () => { for (const v of i.value.split(',').map(v => v.trim()).filter(Boolean)) { const c = document.createElement('b'); c.textContent = v; i.before(c); } i.value = ''; };
-    }</script>` }));
+    };
+    document.querySelectorAll('.dialog').forEach(setup);
+    document.querySelector('.T-I').onclick = () => { const d = document.querySelector('#uno').cloneNode(true); d.id = 'tres'; setTimeout(() => { document.body.append(d); setup(d); d.querySelector('.aoD').focus(); d.querySelector('input').focus(); }, 200); };</script>` }));
   await sw.evaluate(() => chrome.storage.local.set({ snippets: [{ id: 'm', name: 'M', shortcut: '/mm', folder: '', rich: 'html', body: '<b>Hola</b> {formtext: name=n; default=Ana}', to: 'a@x.com, b@x.com', cc: 'c@x.com', subject: 'R&D {=n}' }] }));
   await p.goto('https://mail.google.com/mail/'); await p.click('#dos [g_editable]'); await p.waitForTimeout(300);
   await p.keyboard.type('/mm', { delay: 40 }); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(900);
@@ -50,6 +52,17 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
   const gmail = [await readMail('dos'), await readMail('uno')];
   console.log('gmail', gmail);
   if (gmail[0] !== 'a@x.com,b@x.com|c@x.com|R&D Ana|<b>Hola</b> Ana' || gmail[1] !== '|||') process.exitCode = 1;
+  // Con el cursor en Para o en Asunto, por atajo o desde el buscador, también se completa todo.
+  const full = 'a@x.com,b@x.com|c@x.com|R&D Ana|<b>Hola</b> Ana';
+  const send = extra => sw.evaluate(async extra => { const [t] = await chrome.tabs.query({ url: 'https://mail.google.com/*' }); return chrome.tabs.sendMessage(t.id, { type: 'insert', id: 'm', values: {}, ...extra }, { frameId: 0 }); }, extra);
+  const check = async (name, id, want) => { await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(900); const got = await readMail(id); console.log(name, got); if (got !== want) process.exitCode = 1; };
+  const fresh = async sel => { await p.reload(); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('#dos .aoD').focus()); await p.click(sel); await p.waitForTimeout(200); };
+  for (const [name, sel] of [['Para', '#dos [name=to] input'], ['Asunto', '#dos [name=subjectbox]']]) {
+    await fresh(sel); await p.keyboard.type('/mm', { delay: 40 }); await check('atajo en ' + name, 'dos', full);
+    await fresh(sel); await send({}); await check('buscador con cursor en ' + name, 'dos', full);
+  }
+  await fresh('#buscar'); if (await send({})) { console.log('insertó en la barra de búsqueda'); process.exitCode = 1; }
+  if (!(await send({ compose: true }))) process.exitCode = 1; await check('botón Email', 'tres', full);
   // En una respuesta (asunto oculto) va solo el cuerpo.
   await p.reload(); await p.evaluate(() => { document.querySelector('#uno [name=subjectbox]').hidden = true; }); await p.click('#uno [g_editable]'); await p.waitForTimeout(300);
   await p.keyboard.type('/mm', { delay: 40 }); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(900);

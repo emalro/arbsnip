@@ -187,7 +187,13 @@
     }
     const snip = data.snippets.find(s => s.id === msg.id);
     if (msg.type !== 'insert' || !snip) return;
-    if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles
+    if (msg.compose) {
+      newGmail().then(box => { reply(!!box); if (box) expand(snip, bodyStart(box), msg.values); });
+      return true;
+    }
+    if (!last?.el.isConnected) return reply(false); // el buscador lo copia al portapapeles, o abre un email nuevo
+    // En Gmail, un snippet con destinatarios no va en la barra de búsqueda.
+    if (location.hostname === 'mail.google.com' && Atajo.isEmail(snip) && !last.el.isContentEditable && !gmailCompose(last.el)) return reply(false);
     const spot = 'start' in last || 'range' in last ? last : snapshot(last.el);
     expand(snip, spot, msg.values); // values: desde el historial, el formulario abre con lo de aquella vez
     reply(true);
@@ -229,6 +235,14 @@
       };
       // En un email nuevo de Gmail también se completan Para, CC y Asunto.
       const compose = Atajo.isEmail(snip) && gmailCompose(spot.el);
+      if (compose && !composeBody(compose).contains(spot.el)) {
+        // El cursor estaba en Para, CC o Asunto: el texto va al cuerpo. El atajo se borra antes del formulario: si no, Gmail lo toma como destinatario.
+        if (spot.typed) {
+          restore(spot);
+          if (spot.back) for (let i = 0; i < spot.back; i++) pressKey('backspace'); else document.execCommand('delete');
+        }
+        spot = bodyStart(compose);
+      }
       const render = async env => {
         if (!compose) return Atajo.render(snip.body, env);
         const out = await Atajo.renderEmail(snip, env);
@@ -263,7 +277,7 @@
         }
         await chrome.storage.local.set(save);
       }
-      if (missing.length) alert(`Arbsnip: no pude completar ${missing.join(', ')}. Probá con ✉ en el buscador (Alt+Shift+S).`);
+      if (missing.length) alert(`Arbsnip: no pude completar ${missing.join(', ')}. Probá con el botón ✉ Email del buscador.`);
     } catch (e) {
       alert('Arbsnip: ' + e.message);
     } finally {
@@ -274,10 +288,30 @@
   // Ventana de un email nuevo en Gmail. Con más de un cuerpo adentro ya es otra cosa: no hay que tocar otro borrador.
   // En una respuesta el asunto está oculto, y se inserta solo el cuerpo.
   function gmailCompose(el) {
-    if (location.hostname !== 'mail.google.com' || !el.isContentEditable) return null;
+    if (location.hostname !== 'mail.google.com') return null;
     for (let box = el.parentElement; box && box.querySelectorAll('[g_editable=true]').length < 2; box = box.parentElement) {
       const subject = box.querySelector('input[name=subjectbox]');
-      if (subject) return subject.getClientRects().length ? box : null;
+      if (subject && composeBody(box)) return subject.getClientRects().length ? box : null;
+    }
+    return null;
+  }
+  const composeBody = box => box.querySelector('[g_editable=true]');
+  function bodyStart(box) {
+    const el = composeBody(box), range = document.createRange();
+    range.setStart(el, 0);
+    return { el, range };
+  }
+  const press = el => { for (const type of ['mousedown', 'mouseup', 'click']) el?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })); };
+  // Toca "Redactar" y espera la ventana nueva. Si no aparece, el buscador abre el email en otra pestaña.
+  async function newGmail() {
+    const button = location.hostname === 'mail.google.com' && document.querySelector('.T-I.T-I-KE');
+    if (!button) return null;
+    const subjects = () => [...document.querySelectorAll('input[name=subjectbox]')], before = new Set(subjects());
+    press(button);
+    for (let i = 0; i < 40; i++) {
+      await sleep(50);
+      const box = subjects().filter(s => !before.has(s)).map(gmailCompose).find(Boolean);
+      if (box) { await sleep(300); return box; } // Gmail lleva el cursor a Para un momento después
     }
     return null;
   }
@@ -285,9 +319,9 @@
   async function fillGmail(box, { to, cc, su }) {
     const missing = [];
     const input = k => [...box.querySelectorAll(`[name=${k}] input, textarea[name=${k}]`)].find(x => x.getClientRects().length);
-    const press = el => { for (const type of ['mousedown', 'mouseup', 'click']) el?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })); };
     const wait = async k => { for (let i = 0; i < 10 && !input(k); i++) await sleep(50); return input(k); };
-    const type = (el, text) => { el.focus(); return active() === el && document.execCommand('insertText', false, text); };
+    // Al cerrarse el formulario, el campo puede tener el foco pero no el cursor: restore lo vuelve a poner.
+    const type = (el, text) => { restore({ el, start: el.value.length, end: el.value.length }); return active() === el && document.execCommand('insertText', false, text); };
     if (to || cc) {
       // Con el cursor en el cuerpo, los destinatarios están plegados en un resumen.
       const summary = box.querySelector('.aoD');
